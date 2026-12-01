@@ -1,5 +1,7 @@
 import Logo from "@/components/Logo";
 import PrismMesh from "@/components/PrismMesh";
+import ProductGrid from "@/components/ProductGrid";
+import { CartButton } from "@/components/CartUI";
 
 // Cambia este correo por el real antes de publicar.
 const CONTACT_EMAIL = "hola@prismalmesh.com";
@@ -57,10 +59,12 @@ export default function Home() {
           <Logo />
           <span className="font-display text-lg tracking-wide">Prismal Mesh</span>
         </a>
-        <nav className="flex gap-6 text-sm text-brand-ivory/70">
+        <nav className="flex items-center gap-6 text-sm text-brand-ivory/70">
+          <a href="#tienda" className="hover:text-brand-goldLight">Tienda</a>
           <a href="#categorias" className="hover:text-brand-goldLight">Categorías</a>
           <a href="#por-que" className="hover:text-brand-goldLight">Por qué Prismal</a>
           <a href="#contacto" className="hover:text-brand-goldLight">Contacto</a>
+          <CartButton />
         </nav>
       </header>
 
@@ -78,10 +82,10 @@ export default function Home() {
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
             <a
-              href="#categorias"
+              href="#tienda"
               className="rounded-sm bg-brand-gold px-6 py-3 font-medium text-brand-black transition-colors hover:bg-brand-goldLight"
             >
-              Ver categorías
+              Ver productos
             </a>
             <a
               href={`mailto:${CONTACT_EMAIL}?subject=Quiero%20saber%20cu%C3%A1ndo%20abre%20la%20tienda`}
@@ -92,6 +96,13 @@ export default function Home() {
           </div>
         </div>
         <PrismMesh className="w-full" />
+      </section>
+
+      <section id="tienda" className="border-t border-brand-gold/20">
+        <div className="mx-auto max-w-6xl px-6 py-24">
+          <h2 className="font-display text-3xl sm:text-4xl">Productos</h2>
+          <ProductGrid />
+        </div>
       </section>
 
       <section id="categorias" className="border-t border-brand-gold/20">

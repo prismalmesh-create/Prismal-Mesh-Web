@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { CartProvider } from "@/components/CartProvider";
+import { CartDrawer } from "@/components/CartUI";
 
 export const metadata: Metadata = {
   title: "Prismal Mesh | Tecnología, belleza y estilo de vida",
@@ -14,7 +16,12 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es">
-      <body>{children}</body>
+      <body>
+        <CartProvider>
+          {children}
+          <CartDrawer />
+        </CartProvider>
+      </body>
     </html>
   );
 }
