@@ -8,8 +8,8 @@ export default function Gracias() {
       <ClearCart />
       <h1 className="font-display text-4xl sm:text-5xl">Gracias por tu compra</h1>
       <p className="mt-6 text-lg leading-relaxed text-brand-ivory/70">
-        Te enviamos el comprobante a tu correo. Si pagaste en OXXO, tu pedido se
-        confirma cuando se registre el pago en tienda.
+        Recibimos tu pago. Te llegará la confirmación por correo y nos pondremos
+        en contacto contigo para coordinar la entrega.
       </p>
       <a href="../" className="mt-10 inline-block rounded-sm bg-brand-gold px-6 py-3 font-medium text-brand-black hover:bg-brand-goldLight">
         Volver a la tienda

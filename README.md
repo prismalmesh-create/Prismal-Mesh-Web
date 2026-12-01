@@ -24,23 +24,25 @@ Si usas un dominio propio, quita `NEXT_PUBLIC_BASE_PATH` del workflow.
 - Colores: `tailwind.config.ts`.
 - Malla del hero: `src/components/PrismMesh.tsx`.
 
-## Pagos (carrito + Stripe Checkout)
+## Pagos (carrito + Mercado Pago Checkout Pro)
 
-El carrito vive en el navegador y el cobro lo hace Stripe. Como el sitio es estático, una función de Supabase crea la sesión de pago; el navegador solo envía ids y cantidades, y los precios los toma la función.
+El carrito vive en el navegador. Al pagar, el sitio llama a una función de Supabase que guarda el pedido y crea la preferencia de pago en Mercado Pago; el cliente paga en la página de Mercado Pago y vuelve al sitio. Un segundo aviso (webhook) marca el pedido como pagado. Los precios los toma el servidor, no el navegador.
 
-Mientras `NEXT_PUBLIC_CHECKOUT_URL` no exista, el carrito funciona pero el botón "Pagar" no aparece.
+Mientras `NEXT_PUBLIC_CHECKOUT_URL` no exista, el carrito funciona pero no aparece el formulario ni el botón de pago.
 
-1. **Catálogo:** edita `src/lib/products.ts` y `supabase/functions/create-checkout/index.ts` con los mismos ids y precios (en el servidor van en centavos).
-2. **Stripe:** crea tu cuenta en https://dashboard.stripe.com, activa los métodos de pago (tarjeta, OXXO) en Settings → Payment methods y copia tu clave secreta de prueba (`sk_test_...`).
-3. **Función:**
+1. **Catálogo:** edita `src/lib/products.ts` y `supabase/functions/create-checkout/index.ts` con los mismos ids y precios (en pesos).
+2. **Mercado Pago:** crea tu cuenta de vendedor, entra a https://www.mercadopago.com.mx/developers, crea una aplicación de Checkout Pro y copia el **Access Token de prueba**. Mercado Pago puede pedirte validar tu identidad antes de cobrar en producción.
+3. **Base de datos:** en Supabase, abre el editor SQL y ejecuta `supabase/migrations/0001_orders.sql`. Ahí se guardan los pedidos con los datos de envío; solo se ven desde tu panel de Supabase.
+4. **Funciones:**
    ```bash
    npm i -g supabase
    supabase login
    supabase link --project-ref TU_PROJECT_REF
-   supabase secrets set STRIPE_SECRET_KEY=sk_test_... SITE_URL=https://prismalmesh-create.github.io/Prismal-Mesh-Web
+   supabase secrets set MP_ACCESS_TOKEN=TU_ACCESS_TOKEN SITE_URL=https://prismalmesh-create.github.io/Prismal-Mesh-Web
    supabase functions deploy create-checkout --no-verify-jwt
+   supabase functions deploy mp-webhook --no-verify-jwt
    ```
-4. **Sitio:** en GitHub, Settings → Secrets and variables → Actions → pestaña *Variables*, crea `CHECKOUT_URL` con `https://TU_PROJECT_REF.supabase.co/functions/v1/create-checkout`. Haz push o relanza el workflow.
-5. **Prueba** con la tarjeta `4242 4242 4242 4242` (modo de prueba) y, cuando todo funcione, cambia a la clave `sk_live_...`.
+5. **Sitio:** en GitHub, Settings → Secrets and variables → Actions → pestaña *Variables*, crea `CHECKOUT_URL` con `https://TU_PROJECT_REF.supabase.co/functions/v1/create-checkout`. Haz push o relanza el workflow.
+6. **Prueba** con las credenciales y tarjetas de prueba de Mercado Pago. Cuando todo funcione, cambia el secreto `MP_ACCESS_TOKEN` por el de producción.
 
-Nunca pongas claves secretas en el código ni en el repositorio.
+Los pedidos quedan en la tabla `orders` (estado `pending`, `paid`, `failed`, `refunded` o `review`). Nunca pongas claves secretas en el código ni en el repositorio.

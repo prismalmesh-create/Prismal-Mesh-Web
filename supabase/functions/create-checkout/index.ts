@@ -1,23 +1,27 @@
-// Supabase Edge Function (Deno): crea una sesión de Stripe Checkout.
-// El navegador solo envía ids y cantidades. Los precios se toman de este
-// archivo, así nadie puede cambiarlos desde el navegador.
+// Supabase Edge Function (Deno): guarda el pedido y crea una preferencia de
+// Mercado Pago (Checkout Pro). Devuelve la URL a la que se envía al cliente.
 //
-// Variables (se guardan con `supabase secrets set`, nunca en el repositorio):
-//   STRIPE_SECRET_KEY  clave secreta de Stripe (sk_test_... o sk_live_...)
-//   SITE_URL           URL pública del sitio, sin barra final
-//                      ej. https://prismalmesh-create.github.io/Prismal-Mesh-Web
+// El navegador solo manda ids, cantidades y datos de envío. Los precios se
+// toman de este archivo, así nadie puede cambiarlos desde el navegador.
+//
+// Secretos (se guardan con `supabase secrets set`, nunca en el repositorio):
+//   MP_ACCESS_TOKEN  Access Token de Mercado Pago (de pruebas o de producción)
+//   SITE_URL         URL pública del sitio, sin barra final
+// SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY ya existen dentro de las funciones.
 
-const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
+const MP_TOKEN = Deno.env.get("MP_ACCESS_TOKEN") ?? "";
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
+const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
-// Precios en CENTAVOS de peso. Deben coincidir con src/lib/products.ts.
-const CATALOG: Record<string, { name: string; amount: number }> = {
-  "tec-audifonos": { name: "Audífonos inalámbricos", amount: 59900 },
-  "tec-cargador": { name: "Cargador rápido USB-C", amount: 34900 },
-  "bel-serum": { name: "Sérum facial", amount: 42900 },
-  "bel-fragancia": { name: "Fragancia de autor", amount: 79900 },
-  "vida-vela": { name: "Vela aromática", amount: 24900 },
-  "vida-organizador": { name: "Organizador de escritorio", amount: 38900 },
+// Precios en PESOS. Deben coincidir con src/lib/products.ts.
+const CATALOG: Record<string, { name: string; price: number }> = {
+  "tec-audifonos": { name: "Audífonos inalámbricos", price: 599 },
+  "tec-cargador": { name: "Cargador rápido USB-C", price: 349 },
+  "bel-serum": { name: "Sérum facial", price: 429 },
+  "bel-fragancia": { name: "Fragancia de autor", price: 799 },
+  "vida-vela": { name: "Vela aromática", price: 249 },
+  "vida-organizador": { name: "Organizador de escritorio", price: 389 },
 };
 
 const cors = (origin: string) => ({
@@ -33,8 +37,40 @@ const json = (body: unknown, status: number, origin: string) =>
     headers: { ...cors(origin), "Content-Type": "application/json" },
   });
 
+function cleanCustomer(raw: any) {
+  const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const c = {
+    name: s(raw?.name, 100),
+    email: s(raw?.email, 120),
+    phone: s(raw?.phone, 20).replace(/\D/g, ""),
+    street: s(raw?.street, 150),
+    neighborhood: s(raw?.neighborhood, 100),
+    zip: s(raw?.zip, 5),
+    city: s(raw?.city, 100),
+    state: s(raw?.state, 60),
+    notes: s(raw?.notes, 300),
+  };
+  const ok =
+    c.name && c.street && c.neighborhood && c.city && c.state &&
+    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email) &&
+    /^\d{10}$/.test(c.phone) &&
+    /^\d{5}$/.test(c.zip);
+  return ok ? c : null;
+}
+
+const sb = (path: string, init: RequestInit = {}) =>
+  fetch(`${SB_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: SB_KEY,
+      Authorization: `Bearer ${SB_KEY}`,
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    },
+  });
+
 Deno.serve(async (req) => {
-  if (!STRIPE_KEY || !SITE_URL) {
+  if (!MP_TOKEN || !SITE_URL || !SB_URL || !SB_KEY) {
     return json({ error: "Configuración incompleta" }, 500, "*");
   }
   const origin = new URL(SITE_URL).origin;
@@ -42,52 +78,75 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origin) });
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405, origin);
 
-  let items: { id: string; qty: number }[];
+  let body: any;
   try {
-    ({ items } = await req.json());
+    body = await req.json();
   } catch {
     return json({ error: "Solicitud inválida" }, 400, origin);
   }
 
+  const items = body?.items;
   if (!Array.isArray(items) || items.length === 0 || items.length > 20) {
     return json({ error: "Carrito inválido" }, 400, origin);
   }
+  const customer = cleanCustomer(body?.customer);
+  if (!customer) return json({ error: "Revisa tus datos de contacto y envío" }, 400, origin);
 
-  const form = new URLSearchParams();
-  form.set("mode", "payment");
-  form.set("locale", "es");
-  form.set("success_url", `${SITE_URL}/gracias/`);
-  form.set("cancel_url", `${SITE_URL}/cancelado/`);
-  form.set("shipping_address_collection[allowed_countries][0]", "MX");
-  form.set("phone_number_collection[enabled]", "true");
-
-  for (let i = 0; i < items.length; i++) {
-    const { id, qty } = items[i];
+  const lines: { id: string; name: string; qty: number; price: number }[] = [];
+  for (const { id, qty } of items) {
     const product = CATALOG[id];
     if (!product || !Number.isInteger(qty) || qty < 1 || qty > 10) {
       return json({ error: "Producto o cantidad inválidos" }, 400, origin);
     }
-    form.set(`line_items[${i}][quantity]`, String(qty));
-    form.set(`line_items[${i}][price_data][currency]`, "mxn");
-    form.set(`line_items[${i}][price_data][unit_amount]`, String(product.amount));
-    form.set(`line_items[${i}][price_data][product_data][name]`, product.name);
+    lines.push({ id, name: product.name, qty, price: product.price });
+  }
+  const total = lines.reduce((n, l) => n + l.qty * l.price, 0);
+
+  // 1) Guardar el pedido
+  const orderRes = await sb("orders", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ total, items: lines, customer }),
+  });
+  const orderRows = await orderRes.json();
+  const orderId: string | undefined = orderRows?.[0]?.id;
+  if (!orderRes.ok || !orderId) {
+    console.error("No se pudo guardar el pedido", JSON.stringify(orderRows));
+    return json({ error: "No se pudo crear el pedido" }, 502, origin);
   }
 
-  // No fijamos payment_method_types: Stripe usa los métodos que actives
-  // en el panel (tarjeta, OXXO, etc.).
-  const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+  // 2) Crear la preferencia de pago en Mercado Pago
+  const prefRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${STRIPE_KEY}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: form,
+    headers: { Authorization: `Bearer ${MP_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      items: lines.map((l) => ({
+        id: l.id,
+        title: l.name,
+        quantity: l.qty,
+        unit_price: l.price,
+        currency_id: "MXN",
+      })),
+      payer: { name: customer.name, email: customer.email, phone: { number: customer.phone } },
+      back_urls: {
+        success: `${SITE_URL}/gracias/`,
+        pending: `${SITE_URL}/pendiente/`,
+        failure: `${SITE_URL}/cancelado/`,
+      },
+      auto_return: "approved",
+      external_reference: orderId,
+      notification_url: `${SB_URL}/functions/v1/mp-webhook`,
+    }),
   });
 
-  const session = await res.json();
-  if (!res.ok || !session.url) {
-    console.error("Stripe error:", session?.error?.message);
+  const pref = await prefRes.json();
+  if (!prefRes.ok || !pref.init_point) {
+    console.error("Error de Mercado Pago:", JSON.stringify(pref));
+    await sb(`orders?id=eq.${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "failed", updated_at: new Date().toISOString() }),
+    });
     return json({ error: "No se pudo crear el pago" }, 502, origin);
   }
-  return json({ url: session.url }, 200, origin);
+  return json({ url: pref.init_point }, 200, origin);
 });

@@ -1,8 +1,8 @@
 // CATÁLOGO DE EJEMPLO: reemplaza nombres, descripciones y precios por los reales.
 // Los precios están en pesos mexicanos (MXN).
 // IMPORTANTE: el servidor tiene su propia copia de los precios en
-// supabase/functions/create-checkout/index.ts. Mantén ambas listas iguales
-// (mismos "id" y mismos precios); el servidor es quien manda al cobrar.
+// supabase/functions/create-checkout/index.ts (también en pesos). Mantén ambas
+// listas iguales (mismos "id" y mismos precios); el servidor es quien manda al cobrar.
 
 export type Category = "tecnologia" | "belleza" | "estilo-de-vida";
 
@@ -33,3 +33,6 @@ export const MAX_QTY = 10;
 
 export const formatMXN = (n: number) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
+
+// Texto que aparece bajo el total del carrito. Ajústalo a tu política de envíos.
+export const SHIPPING_NOTE = "El costo de envío se confirma después del pedido.";

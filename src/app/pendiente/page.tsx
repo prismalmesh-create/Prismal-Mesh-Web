@@ -1,0 +1,20 @@
+import ClearCart from "@/components/ClearCart";
+
+export const metadata = { title: "Pago pendiente | Prismal Mesh" };
+
+export default function Pendiente() {
+  return (
+    <main className="mx-auto max-w-2xl px-6 py-32">
+      <ClearCart />
+      <h1 className="font-display text-4xl sm:text-5xl">Tu pago está pendiente</h1>
+      <p className="mt-6 text-lg leading-relaxed text-brand-ivory/70">
+        Registramos tu pedido. Si elegiste pagar en efectivo, termina el pago con
+        el comprobante que te dio Mercado Pago. Cuando se acredite, te avisamos
+        por correo.
+      </p>
+      <a href="../" className="mt-10 inline-block rounded-sm bg-brand-gold px-6 py-3 font-medium text-brand-black hover:bg-brand-goldLight">
+        Volver a la tienda
+      </a>
+    </main>
+  );
+}
