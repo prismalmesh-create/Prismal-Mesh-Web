@@ -10,13 +10,16 @@ npm run dev     # http://localhost:3000
 npm run build   # genera la carpeta out/
 ```
 
-## Despliegue en GitHub Pages
+## Despliegue en Cloudflare (Workers)
 
-1. En el repositorio, ve a Settings → Pages y en Source elige **GitHub Actions**.
-2. Haz push a `main`. El workflow `.github/workflows/deploy.yml` compila y publica el sitio.
-3. Queda en `https://prismalmesh-create.github.io/Prismal-Mesh-Web/`.
+El sitio se compila a archivos estáticos (`out/`) y `wrangler.jsonc` le dice a Cloudflare que los sirva.
 
-Si usas un dominio propio, quita `NEXT_PUBLIC_BASE_PATH` del workflow.
+1. En Cloudflare, abre el Worker `prismal-mesh-web` → Settings → Builds y conéctalo a este repositorio de GitHub (rama `main`).
+2. Comando de compilación: `npm run build`. Comando de despliegue: `npx wrangler deploy`.
+3. En Settings → Variables and Secrets (variables de compilación) agrega `NEXT_PUBLIC_CHECKOUT_URL` cuando tengas la función de pago (ver más abajo).
+4. En Settings → Domains & Routes, agrega `prismalmesh.com` como dominio personalizado.
+
+Cada push a `main` compila y publica de nuevo.
 
 ## Dónde editar
 
@@ -38,11 +41,11 @@ Mientras `NEXT_PUBLIC_CHECKOUT_URL` no exista, el carrito funciona pero no apare
    npm i -g supabase
    supabase login
    supabase link --project-ref TU_PROJECT_REF
-   supabase secrets set MP_ACCESS_TOKEN=TU_ACCESS_TOKEN SITE_URL=https://prismalmesh-create.github.io/Prismal-Mesh-Web
+   supabase secrets set MP_ACCESS_TOKEN=TU_ACCESS_TOKEN SITE_URL=https://prismalmesh.com
    supabase functions deploy create-checkout --no-verify-jwt
    supabase functions deploy mp-webhook --no-verify-jwt
    ```
-5. **Sitio:** en GitHub, Settings → Secrets and variables → Actions → pestaña *Variables*, crea `CHECKOUT_URL` con `https://TU_PROJECT_REF.supabase.co/functions/v1/create-checkout`. Haz push o relanza el workflow.
+5. **Sitio:** en Cloudflare, en las variables de compilación del Worker, crea `NEXT_PUBLIC_CHECKOUT_URL` con `https://TU_PROJECT_REF.supabase.co/functions/v1/create-checkout` y vuelve a desplegar (un push a `main` basta).
 6. **Prueba** con las credenciales y tarjetas de prueba de Mercado Pago. Cuando todo funcione, cambia el secreto `MP_ACCESS_TOKEN` por el de producción.
 
 Los pedidos quedan en la tabla `orders` (estado `pending`, `paid`, `failed`, `refunded` o `review`). Nunca pongas claves secretas en el código ni en el repositorio.
