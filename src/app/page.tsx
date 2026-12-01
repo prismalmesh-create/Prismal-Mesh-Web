@@ -4,26 +4,49 @@ import PrismMesh from "@/components/PrismMesh";
 // Cambia este correo por el real antes de publicar.
 const CONTACT_EMAIL = "hola@prismalmesh.com";
 
-const services = [
+const categories = [
   {
-    name: "Diseño de marca y web",
-    text: "Identidad, tipografía y una página que se ve como tu empresa y no como una plantilla.",
+    id: "tecnologia",
+    name: "Tecnología",
+    text: "Lo que usas todos los días, sin complicaciones.",
+    items: ["Audífonos y bocinas", "Cargadores y cables", "Accesorios para celular", "Gadgets para el hogar"],
+    style: "border border-brand-gold/40 text-brand-ivory",
+    sub: "text-brand-ivory/70",
+    rule: "border-brand-gold/30",
   },
   {
-    name: "Desarrollo a medida",
-    text: "Sitios rápidos con Next.js y Tailwind, listos para crecer cuando tu producto crezca.",
+    id: "belleza",
+    name: "Belleza",
+    text: "Cuidado personal para tu rutina de cada día.",
+    items: ["Cuidado de la piel", "Maquillaje", "Cuidado del cabello", "Fragancias"],
+    style: "bg-brand-gold text-brand-black",
+    sub: "text-brand-black/75",
+    rule: "border-brand-black/25",
   },
   {
-    name: "Lanzamiento y mantenimiento",
-    text: "Publicamos tu sitio, medimos cómo funciona y lo mantenemos al día.",
+    id: "estilo-de-vida",
+    name: "Estilo de vida",
+    text: "Detalles que hacen tu casa y tu día más agradables.",
+    items: ["Hogar y decoración", "Bienestar", "Accesorios", "Regalos"],
+    style: "bg-brand-ivory text-brand-black",
+    sub: "text-brand-gray",
+    rule: "border-brand-black/20",
   },
 ];
 
-const steps = [
-  { title: "Conversamos", text: "Entendemos tu negocio, tu público y lo que necesitas lograr." },
-  { title: "Diseñamos", text: "Te mostramos pantallas reales para que opines antes de programar." },
-  { title: "Construimos", text: "Desarrollamos el sitio por partes y te lo enseñamos en cada avance." },
-  { title: "Publicamos", text: "Lo ponemos en línea y te dejamos todo documentado." },
+const reasons = [
+  {
+    title: "Selección cuidada",
+    text: "Elegimos cada producto uno por uno, para que no tengas que buscar entre cientos de opciones.",
+  },
+  {
+    title: "Información clara",
+    text: "Fotos, medidas y descripciones sencillas para que sepas qué recibes antes de comprar.",
+  },
+  {
+    title: "Atención directa",
+    text: "Si tienes una duda sobre un producto o un pedido, te contesta una persona.",
+  },
 ];
 
 export default function Home() {
@@ -35,8 +58,8 @@ export default function Home() {
           <span className="font-display text-lg tracking-wide">Prismal Mesh</span>
         </a>
         <nav className="flex gap-6 text-sm text-brand-ivory/70">
-          <a href="#servicios" className="hover:text-brand-goldLight">Servicios</a>
-          <a href="#proceso" className="hover:text-brand-goldLight">Proceso</a>
+          <a href="#categorias" className="hover:text-brand-goldLight">Categorías</a>
+          <a href="#por-que" className="hover:text-brand-goldLight">Por qué Prismal</a>
           <a href="#contacto" className="hover:text-brand-goldLight">Contacto</a>
         </nav>
       </header>
@@ -47,68 +70,73 @@ export default function Home() {
       >
         <div>
           <h1 className="font-display text-5xl leading-[1.05] sm:text-6xl lg:text-7xl">
-            Diseñamos la malla que une tu producto.
+            Tecnología, belleza y estilo de vida en un solo lugar.
           </h1>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-brand-ivory/70">
-            Prismal Mesh crea sitios y productos web a medida. Diseño, código y
-            lanzamiento en un solo equipo.
+            Prismal Mesh es una tienda en línea con productos seleccionados
+            para tu día a día. Estamos preparando el lanzamiento.
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
             <a
-              href="#contacto"
+              href="#categorias"
               className="rounded-sm bg-brand-gold px-6 py-3 font-medium text-brand-black transition-colors hover:bg-brand-goldLight"
             >
-              Escríbenos
+              Ver categorías
             </a>
             <a
-              href="#servicios"
+              href={`mailto:${CONTACT_EMAIL}?subject=Quiero%20saber%20cu%C3%A1ndo%20abre%20la%20tienda`}
               className="rounded-sm border border-brand-gold/50 px-6 py-3 text-brand-ivory transition-colors hover:border-brand-goldLight hover:text-brand-goldLight"
             >
-              Ver servicios
+              Avisarme del lanzamiento
             </a>
           </div>
         </div>
         <PrismMesh className="w-full" />
       </section>
 
-      <section id="servicios" className="border-t border-brand-gold/20">
+      <section id="categorias" className="border-t border-brand-gold/20">
+        <div className="mx-auto max-w-6xl px-6 py-24">
+          <h2 className="font-display text-3xl sm:text-4xl">Tres categorías, una sola tienda</h2>
+          <div className="mt-12 grid gap-6 lg:grid-cols-3">
+            {categories.map((c) => (
+              <article key={c.id} id={c.id} className={`flex flex-col rounded-sm p-8 ${c.style}`}>
+                <h3 className="font-display text-3xl">{c.name}</h3>
+                <p className={`mt-3 leading-relaxed ${c.sub}`}>{c.text}</p>
+                <ul className={`mt-8 divide-y ${c.rule} border-t ${c.rule}`}>
+                  {c.items.map((item) => (
+                    <li key={item} className="py-3">{item}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="por-que" className="border-t border-brand-gold/20">
         <div className="mx-auto grid max-w-6xl gap-10 px-6 py-24 lg:grid-cols-[1fr_2fr]">
-          <h2 className="font-display text-3xl sm:text-4xl">Lo que hacemos</h2>
+          <h2 className="font-display text-3xl sm:text-4xl">Por qué comprar en Prismal Mesh</h2>
           <dl className="divide-y divide-brand-gold/20">
-            {services.map((s) => (
-              <div key={s.name} className="grid gap-2 py-6 first:pt-0 sm:grid-cols-[1fr_1.4fr] sm:gap-8">
-                <dt className="font-display text-xl text-brand-goldLight">{s.name}</dt>
-                <dd className="max-w-md leading-relaxed text-brand-ivory/70">{s.text}</dd>
+            {reasons.map((r) => (
+              <div key={r.title} className="grid gap-2 py-6 first:pt-0 sm:grid-cols-[1fr_1.4fr] sm:gap-8">
+                <dt className="font-display text-xl text-brand-goldLight">{r.title}</dt>
+                <dd className="max-w-md leading-relaxed text-brand-ivory/70">{r.text}</dd>
               </div>
             ))}
           </dl>
         </div>
       </section>
 
-      <section id="proceso" className="bg-brand-ivory text-brand-black">
-        <div className="mx-auto max-w-6xl px-6 py-24">
-          <h2 className="font-display text-3xl sm:text-4xl">Cómo trabajamos</h2>
-          <ol className="mt-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map((s, i) => (
-              <li key={s.title} className="border-t-2 border-brand-goldDark pt-4">
-                <span className="font-display text-2xl text-brand-goldDark">{i + 1}</span>
-                <h3 className="mt-2 font-display text-xl">{s.title}</h3>
-                <p className="mt-2 leading-relaxed text-brand-gray">{s.text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section id="contacto">
+      <section id="contacto" className="bg-brand-ivory text-brand-black">
         <div className="mx-auto max-w-6xl px-6 py-28">
-          <h2 className="font-display text-4xl sm:text-5xl">¿Tienes un proyecto en mente?</h2>
-          <p className="mt-4 max-w-md text-lg text-brand-ivory/70">
-            Cuéntanos qué quieres construir y te respondemos en un día hábil.
+          <h2 className="font-display text-4xl sm:text-5xl">Entérate cuando abramos</h2>
+          <p className="mt-4 max-w-md text-lg text-brand-gray">
+            Escríbenos y te avisamos del lanzamiento. También puedes
+            preguntarnos por algún producto que te interese.
           </p>
           <a
             href={`mailto:${CONTACT_EMAIL}`}
-            className="mt-8 inline-block break-all font-display text-2xl text-brand-goldLight underline decoration-brand-gold/40 underline-offset-8 hover:decoration-brand-goldLight sm:text-3xl"
+            className="mt-8 inline-block break-all font-display text-2xl text-brand-goldDark underline decoration-brand-goldDark/40 underline-offset-8 hover:decoration-brand-goldDark sm:text-3xl"
           >
             {CONTACT_EMAIL}
           </a>

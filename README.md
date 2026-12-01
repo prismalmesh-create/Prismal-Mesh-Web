@@ -1,6 +1,6 @@
 # Prismal Mesh Web
 
-Sitio web de Prismal Mesh, hecho con Next.js 14, React 18 y Tailwind CSS. Se exporta como sitio estático.
+Sitio web de Prismal Mesh, tienda en línea de tecnología, belleza y estilo de vida. Hecho con Next.js 14, React 18 y Tailwind CSS, exportado como sitio estático.
 
 ## Desarrollo
 
@@ -20,6 +20,6 @@ Si usas un dominio propio, quita `NEXT_PUBLIC_BASE_PATH` del workflow.
 
 ## Dónde editar
 
-- Textos y secciones: `src/app/page.tsx` (el correo de contacto está en `CONTACT_EMAIL`).
+- Textos, categorías y correo de contacto: `src/app/page.tsx` (`CONTACT_EMAIL`, `categories`, `reasons`).
 - Colores: `tailwind.config.ts`.
 - Malla del hero: `src/components/PrismMesh.tsx`.

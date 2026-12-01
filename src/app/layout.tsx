@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Prismal Mesh",
+  title: "Prismal Mesh | Tecnología, belleza y estilo de vida",
   description:
-    "Prismal Mesh diseña y desarrolla sitios y productos web a medida: diseño, código y lanzamiento en un solo equipo.",
+    "Tienda en línea con productos seleccionados de tecnología, belleza y estilo de vida para tu día a día.",
 };
 
 export default function RootLayout({
