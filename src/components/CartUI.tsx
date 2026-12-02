@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
 import { MAX_QTY, SHIPPING_NOTE, formatMXN } from "@/lib/products";
+import { MX_STATES } from "@/lib/mx";
 
 const CHECKOUT_URL = process.env.NEXT_PUBLIC_CHECKOUT_URL;
 
@@ -29,6 +30,7 @@ const FIELDS: {
   inputMode?: "numeric" | "tel" | "email" | "text";
   required?: boolean;
   full?: boolean;
+  options?: readonly string[];
 }[] = [
   { key: "name", label: "Nombre completo", autoComplete: "name", full: true },
   { key: "email", label: "Correo electrónico", type: "email", autoComplete: "email", inputMode: "email", full: true },
@@ -37,7 +39,7 @@ const FIELDS: {
   { key: "street", label: "Calle y número", autoComplete: "address-line1", full: true },
   { key: "neighborhood", label: "Colonia", autoComplete: "address-line2", full: true },
   { key: "city", label: "Ciudad o municipio", autoComplete: "address-level2" },
-  { key: "state", label: "Estado", autoComplete: "address-level1" },
+  { key: "state", label: "Estado", autoComplete: "address-level1", options: MX_STATES },
   { key: "notes", label: "Referencias de entrega (opcional)", required: false, full: true },
 ];
 
@@ -153,16 +155,31 @@ export function CartDrawer() {
                   {FIELDS.map((f) => (
                     <label key={f.key} className={`block text-sm ${f.full ? "col-span-2" : ""}`}>
                       <span className="text-brand-gray">{f.label}</span>
-                      <input
-                        type={f.type ?? "text"}
-                        required={f.required ?? true}
-                        pattern={f.pattern}
-                        inputMode={f.inputMode}
-                        autoComplete={f.autoComplete}
-                        value={customer[f.key]}
-                        onChange={(e) => setCustomer({ ...customer, [f.key]: e.target.value })}
-                        className="mt-1 w-full border border-brand-black/30 bg-white px-3 py-2 text-base"
-                      />
+                      {f.options ? (
+                        <select
+                          required={f.required ?? true}
+                          autoComplete={f.autoComplete}
+                          value={customer[f.key]}
+                          onChange={(e) => setCustomer({ ...customer, [f.key]: e.target.value })}
+                          className="mt-1 w-full border border-brand-black/30 bg-white px-3 py-2 text-base"
+                        >
+                          <option value="">Selecciona</option>
+                          {f.options.map((o) => (
+                            <option key={o} value={o}>{o}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type={f.type ?? "text"}
+                          required={f.required ?? true}
+                          pattern={f.pattern}
+                          inputMode={f.inputMode}
+                          autoComplete={f.autoComplete}
+                          value={customer[f.key]}
+                          onChange={(e) => setCustomer({ ...customer, [f.key]: e.target.value })}
+                          className="mt-1 w-full border border-brand-black/30 bg-white px-3 py-2 text-base"
+                        />
+                      )}
                     </label>
                   ))}
                 </fieldset>
