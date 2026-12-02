@@ -25,6 +25,13 @@ const CATALOG: Record<string, { name: string; price: number }> = {
   "prueba": { name: "Producto de prueba", price: 10 }, // QUITAR antes del lanzamiento
 };
 
+// Zona de entrega. Debe coincidir con MUNICIPIOS_ZONA en src/lib/zona.ts.
+const ESTADO = "Puebla";
+const ZONA = ["Tepeaca", "Tecamachalco", "Acatzingo"];
+const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const enZona = (state: string, city: string) =>
+  norm(state) === norm(ESTADO) && ZONA.some((m) => norm(m) === norm(city));
+
 const cors = (origin: string) => ({
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -92,6 +99,9 @@ Deno.serve(async (req) => {
   }
   const customer = cleanCustomer(body?.customer);
   if (!customer) return json({ error: "Revisa tus datos de contacto y envío" }, 400, origin);
+  if (!enZona(customer.state, customer.city)) {
+    return json({ error: `Por ahora solo entregamos en ${ZONA.join(", ")}, ${ESTADO}.` }, 400, origin);
+  }
 
   const lines: { id: string; name: string; qty: number; price: number }[] = [];
   for (const { id, qty } of items) {

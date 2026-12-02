@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
 import { MAX_QTY, SHIPPING_NOTE, formatMXN } from "@/lib/products";
-import { MX_STATES } from "@/lib/mx";
+import { ESTADO } from "@/lib/zona";
+import AddressFields from "./AddressFields";
 
 const CHECKOUT_URL = process.env.NEXT_PUBLIC_CHECKOUT_URL;
 
@@ -19,9 +20,9 @@ type Customer = {
   notes: string;
 };
 
-const EMPTY: Customer = { name: "", email: "", phone: "", street: "", neighborhood: "", zip: "", city: "", state: "", notes: "" };
+const EMPTY: Customer = { name: "", email: "", phone: "", street: "", neighborhood: "", zip: "", city: "", state: ESTADO, notes: "" };
 
-const FIELDS: {
+type FieldDef = {
   key: keyof Customer;
   label: string;
   type?: string;
@@ -29,18 +30,17 @@ const FIELDS: {
   pattern?: string;
   inputMode?: "numeric" | "tel" | "email" | "text";
   required?: boolean;
-  full?: boolean;
-  options?: readonly string[];
-}[] = [
-  { key: "name", label: "Nombre completo", autoComplete: "name", full: true },
-  { key: "email", label: "Correo electrónico", type: "email", autoComplete: "email", inputMode: "email", full: true },
+};
+
+// Antes de la dirección (estado, municipio, código postal y colonia van en AddressFields).
+const TOP: FieldDef[] = [
+  { key: "name", label: "Nombre completo", autoComplete: "name" },
+  { key: "email", label: "Correo electrónico", type: "email", autoComplete: "email", inputMode: "email" },
   { key: "phone", label: "Teléfono (10 dígitos)", type: "tel", autoComplete: "tel-national", pattern: "[0-9]{10}", inputMode: "numeric" },
-  { key: "zip", label: "Código postal", autoComplete: "postal-code", pattern: "[0-9]{5}", inputMode: "numeric" },
-  { key: "street", label: "Calle y número", autoComplete: "address-line1", full: true },
-  { key: "neighborhood", label: "Colonia", autoComplete: "address-line2", full: true },
-  { key: "city", label: "Ciudad o municipio", autoComplete: "address-level2" },
-  { key: "state", label: "Estado", autoComplete: "address-level1", options: MX_STATES },
-  { key: "notes", label: "Referencias de entrega (opcional)", required: false, full: true },
+  { key: "street", label: "Calle y número", autoComplete: "address-line1" },
+];
+const BOTTOM: FieldDef[] = [
+  { key: "notes", label: "Referencias de entrega (opcional)", required: false },
 ];
 
 export function CartButton() {
@@ -114,6 +114,22 @@ export function CartDrawer() {
     window.location.href = data.url;
   }
 
+  const renderField = (f: FieldDef) => (
+    <label key={f.key} className="col-span-2 block text-sm">
+      <span className="text-brand-gray">{f.label}</span>
+      <input
+        type={f.type ?? "text"}
+        required={f.required ?? true}
+        pattern={f.pattern}
+        inputMode={f.inputMode}
+        autoComplete={f.autoComplete}
+        value={customer[f.key]}
+        onChange={(e) => setCustomer((c) => ({ ...c, [f.key]: e.target.value }))}
+        className="mt-1 w-full border border-brand-black/30 bg-white px-3 py-2 text-base"
+      />
+    </label>
+  );
+
   if (!open) return null;
 
   return (
@@ -152,36 +168,12 @@ export function CartDrawer() {
               {CHECKOUT_URL && (
                 <fieldset className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-brand-black/15 pb-6 pt-5">
                   <legend className="mb-3 font-display text-lg">Datos de contacto y envío</legend>
-                  {FIELDS.map((f) => (
-                    <label key={f.key} className={`block text-sm ${f.full ? "col-span-2" : ""}`}>
-                      <span className="text-brand-gray">{f.label}</span>
-                      {f.options ? (
-                        <select
-                          required={f.required ?? true}
-                          autoComplete={f.autoComplete}
-                          value={customer[f.key]}
-                          onChange={(e) => setCustomer({ ...customer, [f.key]: e.target.value })}
-                          className="mt-1 w-full border border-brand-black/30 bg-white px-3 py-2 text-base"
-                        >
-                          <option value="">Selecciona</option>
-                          {f.options.map((o) => (
-                            <option key={o} value={o}>{o}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type={f.type ?? "text"}
-                          required={f.required ?? true}
-                          pattern={f.pattern}
-                          inputMode={f.inputMode}
-                          autoComplete={f.autoComplete}
-                          value={customer[f.key]}
-                          onChange={(e) => setCustomer({ ...customer, [f.key]: e.target.value })}
-                          className="mt-1 w-full border border-brand-black/30 bg-white px-3 py-2 text-base"
-                        />
-                      )}
-                    </label>
-                  ))}
+                  {TOP.map(renderField)}
+                  <AddressFields
+                    value={customer}
+                    onChange={(patch) => setCustomer((c) => ({ ...c, ...patch }))}
+                  />
+                  {BOTTOM.map(renderField)}
                 </fieldset>
               )}
             </div>
