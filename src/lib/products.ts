@@ -27,7 +27,7 @@ export const PRODUCTS: Product[] = [
   { id: "bel-fragancia", name: "Fragancia de autor", description: "Frasco de 50 ml.", price: 799, category: "belleza" },
   { id: "vida-vela", name: "Vela aromática", description: "Cera vegetal, 40 horas de duración.", price: 249, category: "estilo-de-vida" },
   { id: "vida-organizador", name: "Organizador de escritorio", description: "Madera y metal, tres compartimentos.", price: 389, category: "estilo-de-vida" },
-  { id: "prueba-2", name: "Producto de prueba", description: "Solo para probar el pago. Se quitará antes del lanzamiento.", price: 2, category: "estilo-de-vida" },
+  { id: "prueba", name: "Producto de prueba", description: "Solo para probar el pago. Se quitará antes del lanzamiento.", price: 10, category: "estilo-de-vida" },
 ];
 
 export const MAX_QTY = 10;
