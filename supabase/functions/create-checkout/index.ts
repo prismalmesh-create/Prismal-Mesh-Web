@@ -22,6 +22,7 @@ const CATALOG: Record<string, { name: string; price: number }> = {
   "bel-fragancia": { name: "Fragancia de autor", price: 799 },
   "vida-vela": { name: "Vela aromática", price: 249 },
   "vida-organizador": { name: "Organizador de escritorio", price: 389 },
+  "prueba-2": { name: "Producto de prueba", price: 2 }, // QUITAR antes del lanzamiento
 };
 
 const cors = (origin: string) => ({
