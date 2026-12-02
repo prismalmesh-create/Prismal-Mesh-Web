@@ -74,8 +74,9 @@ export function CartDrawer() {
     if (!CHECKOUT_URL) return;
     setStatus("loading");
     setError("");
+    let res: Response;
     try {
-      const res = await fetch(CHECKOUT_URL, {
+      res = await fetch(CHECKOUT_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -83,17 +84,32 @@ export function CartDrawer() {
           customer,
         }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.url) {
-        setError(res.status === 400 && data.error ? data.error : "No pudimos abrir el pago. Inténtalo de nuevo.");
-        setStatus("error");
-        return;
-      }
-      window.location.href = data.url;
-    } catch {
-      setError("No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.");
+    } catch (err) {
+      // Error de red, URL incorrecta o bloqueo CORS: el detalle sale en la consola (F12).
+      console.error("Pago: no se pudo conectar con", CHECKOUT_URL, err);
+      setError("No pudimos conectar con el servidor de pagos. Inténtalo de nuevo en un momento.");
       setStatus("error");
+      return;
     }
+
+    let data: { url?: string; error?: string } = {};
+    try {
+      data = await res.json();
+    } catch {
+      console.error("Pago: la respuesta no es JSON. Código", res.status);
+    }
+
+    if (!res.ok || !data.url) {
+      console.error("Pago: el servidor respondió", res.status, data);
+      setError(
+        res.status === 400 && data.error
+          ? data.error
+          : `No pudimos abrir el pago (código ${res.status}). Inténtalo de nuevo.`
+      );
+      setStatus("error");
+      return;
+    }
+    window.location.href = data.url;
   }
 
   if (!open) return null;
