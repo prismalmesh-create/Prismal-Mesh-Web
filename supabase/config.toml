@@ -1,0 +1,12 @@
+# Etiqueta local; no tiene que coincidir con el proyecto de Supabase.
+project_id = "prismal-mesh-web"
+
+# Estas funciones las llama el navegador del cliente (create-checkout) y
+# Mercado Pago (mp-webhook), ninguno con sesión de Supabase. Sin esto,
+# Supabase exige un JWT y responde 401 sin cabeceras CORS.
+# La seguridad la dan las validaciones dentro de cada función.
+[functions.create-checkout]
+verify_jwt = false
+
+[functions.mp-webhook]
+verify_jwt = false
