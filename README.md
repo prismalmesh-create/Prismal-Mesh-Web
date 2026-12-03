@@ -29,6 +29,14 @@ Cada push a `main` compila y publica de nuevo.
 - Malla del hero: `src/components/PrismMesh.tsx`.
 - Zona de entrega (estado y municipios donde se vende): `src/lib/zona.ts` (`MUNICIPIOS_ZONA`) y la misma lista `ZONA` en `supabase/functions/create-checkout/index.ts`. Si cambias una, cambia la otra.
 
+## Costo de envío
+
+- **Regla actual:** compras menores a **$399** pagan **$80** de envío; desde **$399** el envío es gratis. El envío se calcula sobre el subtotal de productos.
+- El servidor es quien cobra: `supabase/functions/create-checkout/index.ts` (`SHIPPING_FEE`, `FREE_SHIPPING_FROM`) suma el envío al total del pedido y lo manda a Mercado Pago como un renglón "Envío".
+- El carrito muestra lo mismo con `src/lib/products.ts`. **Si cambias el monto o el mínimo, cámbialo en los dos archivos** y vuelve a publicar la función en Supabase (`supabase functions deploy create-checkout --no-verify-jwt`); un push a `main` solo actualiza el sitio, no la función.
+- Las entregas las hace un repartidor externo en auto. Los $80 son un monto provisional: ajústalo cuando se defina la tarifa real con el repartidor.
+- Si el pedido se reembolsa, el envío también se reembolsa a mano desde Mercado Pago.
+
 ## Panel de administración (/admin)
 
 Dirección: **https://prismalmesh.com/admin/**
