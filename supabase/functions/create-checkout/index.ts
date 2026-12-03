@@ -22,6 +22,10 @@ const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 const enZona = (state: string, city: string) =>
   norm(state) === norm(ESTADO) && ZONA.some((m) => norm(m) === norm(city));
 
+// Envío: $80 en compras menores a $399; desde $399 es gratis. Debe coincidir con src/lib/products.ts.
+const SHIPPING_FEE = 80;
+const FREE_SHIPPING_FROM = 399;
+
 const cors = (origin: string) => ({
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -139,7 +143,11 @@ Deno.serve(async (req) => {
     }
     lines.push({ id, name: product.name, qty, price: Number(product.price) });
   }
-  const total = Math.round(lines.reduce((n, l) => n + l.qty * l.price, 0) * 100) / 100;
+  const subtotal = Math.round(lines.reduce((n, l) => n + l.qty * l.price, 0) * 100) / 100;
+  // El envío no se guarda en "items" (el descuento de stock solo espera productos);
+  // el total del pedido sí lo incluye, y coincide con lo que cobra Mercado Pago.
+  const envio = subtotal < FREE_SHIPPING_FROM ? SHIPPING_FEE : 0;
+  const total = subtotal + envio;
 
   // 1) Guardar el pedido
   const orderRes = await sb("orders", {
@@ -159,13 +167,18 @@ Deno.serve(async (req) => {
     method: "POST",
     headers: { Authorization: `Bearer ${MP_TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      items: lines.map((l) => ({
-        id: l.id,
-        title: l.name,
-        quantity: l.qty,
-        unit_price: l.price,
-        currency_id: "MXN",
-      })),
+      items: [
+        ...lines.map((l) => ({
+          id: l.id,
+          title: l.name,
+          quantity: l.qty,
+          unit_price: l.price,
+          currency_id: "MXN",
+        })),
+        ...(envio > 0
+          ? [{ id: "envio", title: "Envío", quantity: 1, unit_price: envio, currency_id: "MXN" }]
+          : []),
+      ],
       payer: { name: customer.name, email: customer.email, phone: { number: customer.phone } },
       back_urls: {
         success: `${SITE_URL}/gracias/`,

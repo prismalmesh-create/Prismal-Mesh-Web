@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
-import { MAX_QTY, SHIPPING_NOTE, formatMXN } from "@/lib/products";
+import { FREE_SHIPPING_FROM, MAX_QTY, formatMXN, shippingFor } from "@/lib/products";
 import { ESTADO } from "@/lib/zona";
 import AddressFields from "./AddressFields";
 
@@ -114,6 +114,8 @@ export function CartDrawer() {
     window.location.href = data.url;
   }
 
+  const envio = shippingFor(total);
+
   const renderField = (f: FieldDef) => (
     <label key={f.key} className="col-span-2 block text-sm">
       <span className="text-brand-gray">{f.label}</span>
@@ -179,11 +181,25 @@ export function CartDrawer() {
             </div>
 
             <div className="border-t border-brand-black/15 px-6 py-5">
-              <div className="flex justify-between font-display text-xl">
-                <span>Total</span>
-                <span>{formatMXN(total)}</span>
+              <div className="space-y-1 text-sm text-brand-gray">
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span>{formatMXN(total)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Envío</span>
+                  <span>{envio === 0 ? "Gratis" : formatMXN(envio)}</span>
+                </div>
               </div>
-              <p className="mt-1 text-sm text-brand-gray">{SHIPPING_NOTE}</p>
+              <div className="mt-2 flex justify-between font-display text-xl">
+                <span>Total</span>
+                <span>{formatMXN(total + envio)}</span>
+              </div>
+              <p className="mt-1 text-sm text-brand-gray">
+                {envio > 0
+                  ? `Agrega ${formatMXN(FREE_SHIPPING_FROM - total)} más y el envío es gratis.`
+                  : "¡Tu envío es gratis!"}
+              </p>
               {CHECKOUT_URL ? (
                 <button
                   type="submit"
