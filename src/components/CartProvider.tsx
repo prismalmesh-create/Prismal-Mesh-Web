@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { MAX_QTY, PRODUCTS, type Product } from "@/lib/products";
+import { MAX_QTY, type Product } from "@/lib/products";
+import { useCatalog } from "./CatalogProvider";
 
 type Lines = Record<string, number>;
 type Item = { product: Product; qty: number };
@@ -24,7 +25,7 @@ function sanitize(raw: unknown): Lines {
   const out: Lines = {};
   if (raw && typeof raw === "object") {
     for (const [id, qty] of Object.entries(raw as Record<string, unknown>)) {
-      if (PRODUCTS.some((p) => p.id === id) && Number.isInteger(qty) && (qty as number) > 0) {
+      if (id && Number.isInteger(qty) && (qty as number) > 0) {
         out[id] = Math.min(qty as number, MAX_QTY);
       }
     }
@@ -33,6 +34,7 @@ function sanitize(raw: unknown): Lines {
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { products, status } = useCatalog();
   const [lines, setLines] = useState<Lines>({});
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
@@ -56,24 +58,50 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [lines, loaded]);
 
-  const add = useCallback((id: string) => {
-    setLines((l) => ({ ...l, [id]: Math.min((l[id] ?? 0) + 1, MAX_QTY) }));
-    setOpen(true);
-  }, []);
-
-  const setQty = useCallback((id: string, qty: number) => {
+  // Cuando el catálogo ya cargó, se quitan del carrito los productos que ya no existen.
+  useEffect(() => {
+    if (status !== "ready") return;
     setLines((l) => {
-      const next = { ...l };
-      if (qty <= 0) delete next[id];
-      else next[id] = Math.min(qty, MAX_QTY);
-      return next;
+      const next: Lines = {};
+      for (const [id, qty] of Object.entries(l)) if (products.some((p) => p.id === id)) next[id] = qty;
+      return Object.keys(next).length === Object.keys(l).length ? l : next;
     });
-  }, []);
+  }, [products, status]);
+
+  // Tope por producto: MAX_QTY o las piezas que haya en stock, lo que sea menor.
+  const maxFor = useCallback(
+    (id: string) => Math.min(MAX_QTY, products.find((p) => p.id === id)?.stock ?? 0),
+    [products]
+  );
+
+  const add = useCallback(
+    (id: string) => {
+      const max = maxFor(id);
+      if (max <= 0) return;
+      setLines((l) => ({ ...l, [id]: Math.min((l[id] ?? 0) + 1, max) }));
+      setOpen(true);
+    },
+    [maxFor]
+  );
+
+  const setQty = useCallback(
+    (id: string, qty: number) => {
+      setLines((l) => {
+        const next = { ...l };
+        if (qty <= 0) delete next[id];
+        else next[id] = Math.min(qty, Math.max(maxFor(id), 1));
+        return next;
+      });
+    },
+    [maxFor]
+  );
 
   const clear = useCallback(() => setLines({}), []);
 
   const value = useMemo<CartContextValue>(() => {
-    const items = PRODUCTS.filter((p) => lines[p.id]).map((p) => ({ product: p, qty: lines[p.id] }));
+    const items = products
+      .filter((p) => lines[p.id] && p.stock > 0)
+      .map((p) => ({ product: p, qty: Math.min(lines[p.id], p.stock, MAX_QTY) }));
     return {
       items,
       count: items.reduce((n, i) => n + i.qty, 0),
@@ -84,7 +112,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setQty,
       clear,
     };
-  }, [lines, open, add, setQty, clear]);
+  }, [products, lines, open, add, setQty, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

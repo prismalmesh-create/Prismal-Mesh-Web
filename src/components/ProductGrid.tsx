@@ -1,11 +1,12 @@
 "use client";
 
 import { useCart } from "./CartProvider";
-import { CATEGORY_LABEL, PRODUCTS, formatMXN } from "@/lib/products";
+import { useCatalog } from "./CatalogProvider";
+import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
 
 const SHADES = ["#C5A059", "#DFC17B", "#9E7B3B"];
 
-// Ilustración provisional: tres facetas del prisma, distintas por producto.
+// Ilustración provisional para los productos que todavía no tienen foto.
 function Art({ seed }: { seed: number }) {
   const a = SHADES[seed % 3];
   const b = SHADES[(seed + 1) % 3];
@@ -23,28 +24,61 @@ function Art({ seed }: { seed: number }) {
 
 export default function ProductGrid() {
   const { add } = useCart();
+  const { products, status, reload } = useCatalog();
+
+  if (status === "loading") {
+    return <p className="mt-12 text-brand-ivory/70">Cargando productos…</p>;
+  }
+  if (status === "error") {
+    return (
+      <div className="mt-12 text-brand-ivory/70">
+        <p>No pudimos cargar los productos.</p>
+        <button type="button" onClick={reload} className="mt-3 underline underline-offset-4">
+          Reintentar
+        </button>
+      </div>
+    );
+  }
+  if (products.length === 0) {
+    return <p className="mt-12 text-brand-ivory/70">Pronto tendremos productos disponibles.</p>;
+  }
+
   return (
     <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {PRODUCTS.map((p, i) => (
-        <li key={p.id} className="flex flex-col border border-brand-gold/25">
-          <Art seed={i} />
-          <div className="flex flex-1 flex-col p-5">
-            <p className="text-sm text-brand-ivory/60">{CATEGORY_LABEL[p.category]}</p>
-            <h3 className="mt-1 font-display text-xl">{p.name}</h3>
-            <p className="mt-2 flex-1 text-sm leading-relaxed text-brand-ivory/70">{p.description}</p>
-            <div className="mt-5 flex items-center justify-between gap-3">
-              <span className="font-display text-xl text-brand-goldLight">{formatMXN(p.price)}</span>
-              <button
-                type="button"
-                onClick={() => add(p.id)}
-                className="rounded-sm bg-brand-gold px-4 py-2 text-sm font-medium text-brand-black transition-colors hover:bg-brand-goldLight"
-              >
-                Agregar al carrito
-              </button>
+      {products.map((p, i) => {
+        const soldOut = p.stock <= 0;
+        return (
+          <li key={p.id} className="flex flex-col border border-brand-gold/25">
+            {p.images[0] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={p.images[0]} alt={p.name} loading="lazy" className="aspect-square w-full bg-[#17171a] object-cover" />
+            ) : (
+              <Art seed={i} />
+            )}
+            <div className="flex flex-1 flex-col p-5">
+              <p className="text-sm text-brand-ivory/60">{CATEGORY_LABEL[p.category as Category] ?? p.category}</p>
+              <h3 className="mt-1 font-display text-xl">{p.name}</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-brand-ivory/70">{p.description}</p>
+              {!soldOut && p.stock <= 3 && (
+                <p className="mt-3 text-sm text-brand-goldLight">
+                  {p.stock === 1 ? "¡Última pieza!" : `Quedan solo ${p.stock} piezas`}
+                </p>
+              )}
+              <div className="mt-5 flex items-center justify-between gap-3">
+                <span className="font-display text-xl text-brand-goldLight">{formatMXN(p.price)}</span>
+                <button
+                  type="button"
+                  disabled={soldOut}
+                  onClick={() => add(p.id)}
+                  className="rounded-sm bg-brand-gold px-4 py-2 text-sm font-medium text-brand-black transition-colors hover:bg-brand-goldLight disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-gold"
+                >
+                  {soldOut ? "Agotado" : "Agregar al carrito"}
+                </button>
+              </div>
             </div>
-          </div>
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
   );
 }

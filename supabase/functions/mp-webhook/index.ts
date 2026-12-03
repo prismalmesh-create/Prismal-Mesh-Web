@@ -2,6 +2,10 @@
 // el estado del pedido. No confía en el aviso: consulta el pago directamente a
 // Mercado Pago con tu Access Token, y revisa que el monto coincida con el pedido.
 //
+// Cuando un pedido pasa a "paid" por primera vez, también descuenta el stock de los
+// productos (función SQL descontar_stock). Si no alcanza el stock, el pedido queda en
+// "review" para resolverlo a mano (p. ej. reembolsar).
+//
 // Despliegue: supabase functions deploy mp-webhook --no-verify-jwt
 
 const MP_TOKEN = Deno.env.get("MP_ACCESS_TOKEN") ?? "";
@@ -58,7 +62,7 @@ Deno.serve(async (req) => {
   const orderId = String(payment.external_reference ?? "");
   if (!UUID.test(orderId)) return new Response("ignored");
 
-  const orderRes = await sb(`orders?id=eq.${orderId}&select=total`);
+  const orderRes = await sb(`orders?id=eq.${orderId}&select=total,items`);
   const rows = await orderRes.json();
   if (!orderRes.ok || !rows?.[0]) return new Response("order not found");
 
@@ -67,15 +71,41 @@ Deno.serve(async (req) => {
     status = "review"; // el monto pagado no coincide: revisar a mano
   }
 
-  const upd = await sb(`orders?id=eq.${orderId}`, {
+  const patch = {
+    status,
+    mp_status: payment.status,
+    mp_payment_id: paymentId,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (status !== "paid") {
+    const upd = await sb(`orders?id=eq.${orderId}`, { method: "PATCH", body: JSON.stringify(patch) });
+    if (!upd.ok) return new Response("update failed", { status: 500 });
+    return new Response("ok");
+  }
+
+  // Pago aprobado: el cambio a "paid" solo cuenta si el pedido aún no estaba pagado.
+  // Así, si Mercado Pago avisa varias veces, el stock se descuenta una sola vez.
+  const upd = await sb(`orders?id=eq.${orderId}&status=neq.paid`, {
     method: "PATCH",
-    body: JSON.stringify({
-      status,
-      mp_status: payment.status,
-      mp_payment_id: paymentId,
-      updated_at: new Date().toISOString(),
-    }),
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(patch),
   });
   if (!upd.ok) return new Response("update failed", { status: 500 });
+  const changed = await upd.json();
+  if (!Array.isArray(changed) || changed.length === 0) return new Response("ok"); // ya estaba pagado
+
+  const lines = (rows[0].items ?? []).map((l: any) => ({ id: l.id, qty: l.qty }));
+  const stockRes = await sb("rpc/descontar_stock", {
+    method: "POST",
+    body: JSON.stringify({ p_items: lines }),
+  });
+  if (!stockRes.ok) {
+    console.error("No se pudo descontar el stock", orderId, await stockRes.text());
+    await sb(`orders?id=eq.${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "review", updated_at: new Date().toISOString() }),
+    });
+  }
   return new Response("ok");
 });

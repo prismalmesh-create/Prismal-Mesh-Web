@@ -23,19 +23,90 @@ Cada push a `main` compila y publica de nuevo.
 
 ## Dónde editar
 
+- **Productos, precios, stock y fotos:** desde el panel `/admin` (ver más abajo). Ya no se editan en el código.
 - Textos, categorías y correo de contacto: `src/app/page.tsx` (`CONTACT_EMAIL`, `categories`, `reasons`).
 - Colores: `tailwind.config.ts`.
 - Malla del hero: `src/components/PrismMesh.tsx`.
+- Zona de entrega (estado y municipios donde se vende): `src/lib/zona.ts` (`MUNICIPIOS_ZONA`) y la misma lista `ZONA` en `supabase/functions/create-checkout/index.ts`. Si cambias una, cambia la otra.
+
+## Panel de administración (/admin)
+
+Dirección: **https://prismalmesh.com/admin/**
+
+### Cómo entrar
+
+1. Abre la dirección de arriba (desde el celular o la computadora).
+2. Escribe el correo `prismalmesh@gmail.com` y tu contraseña, y toca **Entrar**.
+3. Para cambiar la contraseña: botón **Contraseña** (arriba), escribe la nueva dos veces y guarda. Mínimo 8 caracteres.
+4. Para salir: botón **Salir**.
+
+> La contraseña **nunca** se escribe en este repositorio (es público). La contraseña inicial fue temporal: cámbiala la primera vez que entres.
+> Si la olvidas: Supabase → proyecto `prismal-mesh-store` → Authentication → Users → tu usuario → "Send password recovery", o ponle una nueva directamente desde ahí.
+
+### Qué puedes hacer
+
+- **Ver todos los productos**, también los ocultos, con su foto, categoría, precio y stock.
+- **Cambiar precio y stock rápido:** edita los números en la tarjeta del producto y toca **Guardar precio y stock**.
+- **Crear un producto:** **+ Nuevo producto** → nombre, descripción, categoría, precio, stock, visible o no, y fotos. El identificador interno se genera solo a partir del nombre.
+- **Editar un producto:** botón **Editar** (cambia cualquier dato y las fotos).
+- **Fotos:** **+ Agregar fotos** (JPG, PNG o WebP; se reducen solas a 1400 px para subir rápido). La primera foto es la principal; usa **Hacer principal** para cambiarla y **Quitar** para borrarla.
+- **Ocultar / Mostrar:** un producto oculto no aparece en la tienda ni se puede comprar, pero no se pierde.
+- **Ordenar:** flechas ▲ ▼ para cambiar el orden en que se ven en la tienda. Los productos nuevos se agregan al final.
+- **Borrar:** botón **Borrar** (pide confirmación; borra también sus fotos). Los pedidos ya hechos no se afectan, porque guardan su propia copia del nombre y el precio.
+
+Los cambios se ven en la tienda al recargar la página; no hay que volver a publicar el sitio.
+
+### Stock
+
+- La tienda no deja agregar más piezas de las que hay. Con stock 0 el producto muestra **Agotado**. Con 3 o menos muestra "Quedan solo N piezas".
+- El stock se **descuenta cuando Mercado Pago confirma el pago** (no al abrir el pago), una sola vez por pedido.
+- Si dos personas pagan lo último que quedaba, el segundo pedido queda con estado `review` en la tabla `orders` para resolverlo a mano (por ejemplo, reembolsar).
+- Si se reembolsa un pedido, el stock **no** se devuelve solo: súbelo tú desde el panel.
+- Al pagar, el servidor revisa de nuevo que el producto esté activo y que haya stock suficiente.
+
+### Seguridad
+
+- Solo pueden modificar la tienda los usuarios que están en la tabla `admins`. Lo exige la base de datos (RLS), no solo la pantalla: aunque alguien conozca la dirección `/admin`, sin ser administrador no puede cambiar nada.
+- El público solo puede **leer** los productos activos. Los pedidos (con datos personales) solo los ven las funciones del servidor y tú desde Supabase.
+- Conviene apagar los registros públicos: Supabase → Authentication → Sign In / Providers → **Allow new users to sign up** en apagado.
+- La clave pública de Supabase que está en `src/lib/config.ts` es pública por diseño (`sb_publishable_...`). **Nunca** pongas en el repositorio la clave `service_role` ni el Access Token de Mercado Pago.
+
+### Agregar otro administrador
+
+1. En Supabase → Authentication → Users → Add user (con **Auto Confirm User** activado).
+2. En el editor SQL ejecuta (cambia el correo):
+
+```sql
+insert into public.admins (user_id)
+select id from auth.users where email = 'otra-persona@correo.com';
+```
+
+Para quitarle el acceso: `delete from public.admins where user_id = (select id from auth.users where email = 'otra-persona@correo.com');`
+
+## Base de datos (Supabase, proyecto `prismal-mesh-store`)
+
+URL del proyecto: `https://crmytelmpleisfdfrxzu.supabase.co`. Los respaldos de todo lo que se creó están en `supabase/migrations/`:
+
+| Tabla / objeto | Para qué sirve | Quién puede usarla |
+|---|---|---|
+| `products` | Catálogo: nombre, descripción, precio (MXN), categoría, fotos, stock, activo, orden | Lee el público (solo activos); escribe el admin |
+| `orders` | Pedidos y datos de envío | Solo las funciones del servidor |
+| `admins` | Usuarios con permiso de administrador | Nadie desde el navegador |
+| `is_admin()` | Dice si quien consulta es administrador | Todos (devuelve falso si no lo es) |
+| `descontar_stock(items)` | Resta stock de forma atómica (todo o nada) | Solo el servidor |
+| bucket `product-images` | Fotos de productos (máx. 5 MB, JPG/PNG/WebP) | Lee el público; escribe el admin |
+
+Migraciones: `0001` a `0003` (pedidos) y `0004_products_admin_storage.sql` (productos, admin, stock y fotos). Si algún día hay que recrear el proyecto, ejecútalas en orden en el editor SQL.
 
 ## Pagos (carrito + Mercado Pago Checkout Pro)
 
-El carrito vive en el navegador. Al pagar, el sitio llama a una función de Supabase que guarda el pedido y crea la preferencia de pago en Mercado Pago; el cliente paga en la página de Mercado Pago y vuelve al sitio. Un segundo aviso (webhook) marca el pedido como pagado. Los precios los toma el servidor, no el navegador.
+El carrito vive en el navegador. Al pagar, el sitio llama a una función de Supabase que guarda el pedido y crea la preferencia de pago en Mercado Pago; el cliente paga en la página de Mercado Pago y vuelve al sitio. Un segundo aviso (webhook) marca el pedido como pagado. Precio, nombre y stock los toma el servidor de la tabla `products`, no el navegador.
 
 Mientras `NEXT_PUBLIC_CHECKOUT_URL` no exista, el carrito funciona pero no aparece el formulario ni el botón de pago.
 
-1. **Catálogo:** edita `src/lib/products.ts` y `supabase/functions/create-checkout/index.ts` con los mismos ids y precios (en pesos).
+1. **Catálogo:** se administra desde `/admin` (ver arriba). No hay que editar archivos para cambiar productos o precios.
 2. **Mercado Pago:** crea tu cuenta de vendedor, entra a https://www.mercadopago.com.mx/developers, crea una aplicación de Checkout Pro y copia el **Access Token de prueba**. Mercado Pago puede pedirte validar tu identidad antes de cobrar en producción.
-3. **Base de datos:** en Supabase, abre el editor SQL y ejecuta `supabase/migrations/0001_orders.sql`. Ahí se guardan los pedidos con los datos de envío; solo se ven desde tu panel de Supabase.
+3. **Base de datos:** en Supabase, abre el editor SQL y ejecuta en orden los archivos de `supabase/migrations/` (`0001` a `0004`). Ahí se guardan los pedidos con los datos de envío; solo se ven desde tu panel de Supabase.
 4. **Funciones:**
    ```bash
    npm i -g supabase
@@ -48,4 +119,4 @@ Mientras `NEXT_PUBLIC_CHECKOUT_URL` no exista, el carrito funciona pero no apare
 5. **Sitio:** en Cloudflare, en las variables de compilación del Worker, crea `NEXT_PUBLIC_CHECKOUT_URL` con `https://TU_PROJECT_REF.supabase.co/functions/v1/create-checkout` y vuelve a desplegar (un push a `main` basta).
 6. **Prueba** con las credenciales y tarjetas de prueba de Mercado Pago. Cuando todo funcione, cambia el secreto `MP_ACCESS_TOKEN` por el de producción.
 
-Los pedidos quedan en la tabla `orders` (estado `pending`, `paid`, `failed`, `refunded` o `review`). Nunca pongas claves secretas en el código ni en el repositorio.
+Cuando Mercado Pago confirma un pago, el webhook marca el pedido como `paid` y descuenta el stock. Los pedidos quedan en la tabla `orders` (estado `pending`, `paid`, `failed`, `refunded` o `review`). Nunca pongas claves secretas en el código ni en el repositorio.

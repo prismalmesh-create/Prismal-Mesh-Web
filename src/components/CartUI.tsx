@@ -158,7 +158,7 @@ export function CartDrawer() {
                     <div className="mt-3 flex items-center gap-3 text-sm">
                       <button type="button" aria-label={`Quitar una unidad de ${product.name}`} onClick={() => setQty(product.id, qty - 1)} className="h-8 w-8 border border-brand-black/30">−</button>
                       <span aria-live="polite" className="w-6 text-center">{qty}</span>
-                      <button type="button" aria-label={`Agregar una unidad de ${product.name}`} disabled={qty >= MAX_QTY} onClick={() => setQty(product.id, qty + 1)} className="h-8 w-8 border border-brand-black/30 disabled:opacity-40">+</button>
+                      <button type="button" aria-label={`Agregar una unidad de ${product.name}`} disabled={qty >= Math.min(MAX_QTY, product.stock)} onClick={() => setQty(product.id, qty + 1)} className="h-8 w-8 border border-brand-black/30 disabled:opacity-40">+</button>
                       <button type="button" onClick={() => setQty(product.id, 0)} className="ml-auto underline underline-offset-4">Quitar</button>
                     </div>
                   </li>

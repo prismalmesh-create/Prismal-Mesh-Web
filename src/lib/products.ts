@@ -1,8 +1,5 @@
-// CATÁLOGO DE EJEMPLO: reemplaza nombres, descripciones y precios por los reales.
-// Los precios están en pesos mexicanos (MXN).
-// IMPORTANTE: el servidor tiene su propia copia de los precios en
-// supabase/functions/create-checkout/index.ts (también en pesos). Mantén ambas
-// listas iguales (mismos "id" y mismos precios); el servidor es quien manda al cobrar.
+// Tipos y utilidades del catálogo. Los productos, precios y stock YA NO se escriben
+// aquí: viven en la tabla "products" de Supabase y se editan desde /admin.
 
 export type Category = "tecnologia" | "belleza" | "estilo-de-vida";
 
@@ -12,6 +9,8 @@ export type Product = {
   description: string;
   price: number; // pesos MXN
   category: Category;
+  images: string[]; // la primera es la foto principal
+  stock: number;
 };
 
 export const CATEGORY_LABEL: Record<Category, string> = {
@@ -19,16 +18,6 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   belleza: "Belleza",
   "estilo-de-vida": "Estilo de vida",
 };
-
-export const PRODUCTS: Product[] = [
-  { id: "tec-audifonos", name: "Audífonos inalámbricos", description: "Bluetooth, con estuche de carga.", price: 599, category: "tecnologia" },
-  { id: "tec-cargador", name: "Cargador rápido USB-C", description: "Para celular y tableta.", price: 349, category: "tecnologia" },
-  { id: "bel-serum", name: "Sérum facial", description: "Hidratación diaria para todo tipo de piel.", price: 429, category: "belleza" },
-  { id: "bel-fragancia", name: "Fragancia de autor", description: "Frasco de 50 ml.", price: 799, category: "belleza" },
-  { id: "vida-vela", name: "Vela aromática", description: "Cera vegetal, 40 horas de duración.", price: 249, category: "estilo-de-vida" },
-  { id: "vida-organizador", name: "Organizador de escritorio", description: "Madera y metal, tres compartimentos.", price: 389, category: "estilo-de-vida" },
-  { id: "prueba", name: "Producto de prueba", description: "Solo para probar el pago. Se quitará antes del lanzamiento.", price: 10, category: "estilo-de-vida" },
-];
 
 export const MAX_QTY = 10;
 

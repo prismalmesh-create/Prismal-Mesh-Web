@@ -1,8 +1,9 @@
 // Supabase Edge Function (Deno): guarda el pedido y crea una preferencia de
 // Mercado Pago (Checkout Pro). Devuelve la URL a la que se envía al cliente.
 //
-// El navegador solo manda ids, cantidades y datos de envío. Los precios se
-// toman de este archivo, así nadie puede cambiarlos desde el navegador.
+// El navegador solo manda ids, cantidades y datos de envío. Precio, nombre y stock
+// se leen de la tabla "products" de Supabase (la que se edita desde /admin), así
+// nadie puede cambiarlos desde el navegador.
 //
 // Secretos (se guardan con `supabase secrets set`, nunca en el repositorio):
 //   MP_ACCESS_TOKEN  Access Token de Mercado Pago (de pruebas o de producción)
@@ -13,17 +14,6 @@ const MP_TOKEN = Deno.env.get("MP_ACCESS_TOKEN") ?? "";
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-
-// Precios en PESOS. Deben coincidir con src/lib/products.ts.
-const CATALOG: Record<string, { name: string; price: number }> = {
-  "tec-audifonos": { name: "Audífonos inalámbricos", price: 599 },
-  "tec-cargador": { name: "Cargador rápido USB-C", price: 349 },
-  "bel-serum": { name: "Sérum facial", price: 429 },
-  "bel-fragancia": { name: "Fragancia de autor", price: 799 },
-  "vida-vela": { name: "Vela aromática", price: 249 },
-  "vida-organizador": { name: "Organizador de escritorio", price: 389 },
-  "prueba": { name: "Producto de prueba", price: 10 }, // QUITAR antes del lanzamiento
-};
 
 // Zona de entrega. Debe coincidir con MUNICIPIOS_ZONA en src/lib/zona.ts.
 const ESTADO = "Puebla";
@@ -103,15 +93,53 @@ Deno.serve(async (req) => {
     return json({ error: `Por ahora solo entregamos en ${ZONA.join(", ")}, ${ESTADO}.` }, 400, origin);
   }
 
-  const lines: { id: string; name: string; qty: number; price: number }[] = [];
-  for (const { id, qty } of items) {
-    const product = CATALOG[id];
-    if (!product || !Number.isInteger(qty) || qty < 1 || qty > 10) {
+  // Cantidad pedida por producto (si un id viene repetido, se suman).
+  const wanted = new Map<string, number>();
+  for (const it of items) {
+    const id = it?.id;
+    const qty = it?.qty;
+    if (
+      typeof id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(id) ||
+      !Number.isInteger(qty) || qty < 1 || qty > 10
+    ) {
       return json({ error: "Producto o cantidad inválidos" }, 400, origin);
     }
-    lines.push({ id, name: product.name, qty, price: product.price });
+    wanted.set(id, (wanted.get(id) ?? 0) + qty);
   }
-  const total = lines.reduce((n, l) => n + l.qty * l.price, 0);
+
+  // Precio, nombre y stock salen de la base de datos (solo productos activos).
+  const prodRes = await sb(
+    `products?id=in.(${[...wanted.keys()].join(",")})&active=eq.true&select=id,name,price,stock`,
+  );
+  const prodRows = await prodRes.json();
+  if (!prodRes.ok || !Array.isArray(prodRows)) {
+    console.error("No se pudo leer el catálogo", JSON.stringify(prodRows));
+    return json({ error: "No se pudo consultar el catálogo" }, 502, origin);
+  }
+  const catalog = new Map<string, { id: string; name: string; price: number | string; stock: number }>(
+    prodRows.map((p: any) => [p.id, p]),
+  );
+
+  const lines: { id: string; name: string; qty: number; price: number }[] = [];
+  for (const [id, qty] of wanted) {
+    const product = catalog.get(id);
+    if (!product) {
+      return json({ error: "Uno de los productos ya no está disponible. Actualiza la página." }, 400, origin);
+    }
+    if (qty > product.stock) {
+      return json(
+        {
+          error: product.stock > 0
+            ? `De "${product.name}" solo quedan ${product.stock} piezas.`
+            : `"${product.name}" está agotado.`,
+        },
+        400,
+        origin,
+      );
+    }
+    lines.push({ id, name: product.name, qty, price: Number(product.price) });
+  }
+  const total = Math.round(lines.reduce((n, l) => n + l.qty * l.price, 0) * 100) / 100;
 
   // 1) Guardar el pedido
   const orderRes = await sb("orders", {
