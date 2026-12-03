@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCart } from "./CartProvider";
 import { useCatalog } from "./CatalogProvider";
 import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
@@ -7,7 +8,7 @@ import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
 const SHADES = ["#C5A059", "#DFC17B", "#9E7B3B"];
 
 // Ilustración provisional para los productos que todavía no tienen foto.
-function Art({ seed }: { seed: number }) {
+export function Art({ seed }: { seed: number }) {
   const a = SHADES[seed % 3];
   const b = SHADES[(seed + 1) % 3];
   const c = SHADES[(seed + 2) % 3];
@@ -22,7 +23,7 @@ function Art({ seed }: { seed: number }) {
   );
 }
 
-export default function ProductGrid() {
+export default function ProductGrid({ category, limit }: { category?: Category; limit?: number }) {
   const { add } = useCart();
   const { products, status, reload } = useCatalog();
 
@@ -39,25 +40,30 @@ export default function ProductGrid() {
       </div>
     );
   }
-  if (products.length === 0) {
+  const shown = products.filter((p) => !category || p.category === category).slice(0, limit);
+  if (shown.length === 0) {
     return <p className="mt-12 text-brand-ivory/70">Pronto tendremos productos disponibles.</p>;
   }
 
   return (
     <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {products.map((p, i) => {
+      {shown.map((p, i) => {
         const soldOut = p.stock <= 0;
         return (
           <li key={p.id} className="flex flex-col border border-brand-gold/25">
-            {p.images[0] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.images[0]} alt={p.name} loading="lazy" className="aspect-square w-full bg-[#17171a] object-cover" />
-            ) : (
-              <Art seed={i} />
-            )}
+            <Link href={`/producto/?id=${encodeURIComponent(p.id)}`} aria-label={`Ver ${p.name}`}>
+              {p.images[0] ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={p.images[0]} alt={p.name} loading="lazy" className="aspect-square w-full bg-[#17171a] object-cover" />
+              ) : (
+                <Art seed={i} />
+              )}
+            </Link>
             <div className="flex flex-1 flex-col p-5">
               <p className="text-sm text-brand-ivory/60">{CATEGORY_LABEL[p.category as Category] ?? p.category}</p>
-              <h3 className="mt-1 font-display text-xl">{p.name}</h3>
+              <h3 className="mt-1 font-display text-xl">
+                <Link href={`/producto/?id=${encodeURIComponent(p.id)}`} className="hover:text-brand-goldLight">{p.name}</Link>
+              </h3>
               <p className="mt-2 flex-1 text-sm leading-relaxed text-brand-ivory/70">{p.description}</p>
               {!soldOut && p.stock <= 3 && (
                 <p className="mt-3 text-sm text-brand-goldLight">
