@@ -29,6 +29,22 @@ Cada push a `main` compila y publica de nuevo.
 - Malla del hero: `src/components/PrismMesh.tsx`.
 - Zona de entrega (estado y municipios donde se vende): `src/lib/zona.ts` (`MUNICIPIOS_ZONA`) y la misma lista `ZONA` en `supabase/functions/create-checkout/index.ts`. Si cambias una, cambia la otra.
 
+## Logotipo y marca
+
+Correo oficial de la tienda: **prismalmesh@gmail.com** (se cambia en `src/lib/site.ts`, `CONTACT_EMAIL`; lo usan el pie de página, Contacto y Nosotros).
+
+| Archivo | Para qué sirve |
+|---|---|
+| `public/brand/logo-mark-original.png` | Original del logo puro (sin modificar). Guárdalo como respaldo. |
+| `public/brand/logo-full-original.png` | Original del logo con el nombre, texto negro (sin modificar). |
+| `public/logo-mark.png` | Logo puro, dorado, fondo transparente. Se usa en encabezado, portada y fotos sin imagen. |
+| `public/logo-full.png` | Logo con nombre para fondos **oscuros** (el texto negro pasó a marfil). Pie de página. |
+| `public/logo-full-for-light.png` | Logo con nombre para fondos **claros**. Bloque de contacto del inicio. |
+| `src/app/icon.png`, `src/app/apple-icon.png` | Ícono de la pestaña del navegador y del celular (Next.js los detecta solo). |
+| `public/og.png` | Imagen que aparece al compartir el enlace en WhatsApp, Facebook, etc. (1200 × 630). |
+
+El componente `src/components/Logo.tsx` muestra la marca (`Logo`) y el logo completo (`LogoFull`). Para cambiar el logo, reemplaza esos archivos conservando el nombre y vuelve a publicar.
+
 ## Costo de envío
 
 - **Regla actual:** compras menores a **$399** pagan **$80** de envío; desde **$399** el envío es gratis. El envío se calcula sobre el subtotal de productos.

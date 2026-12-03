@@ -1,5 +1,5 @@
-// Cambia este correo por el real antes de publicar.
-export const CONTACT_EMAIL = "hola@prismalmesh.com";
+// Correo oficial de la tienda.
+export const CONTACT_EMAIL = "prismalmesh@gmail.com";
 
 export const NAV = [
   { href: "/", label: "Inicio" },

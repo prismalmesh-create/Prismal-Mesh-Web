@@ -1,25 +1,35 @@
 import Link from "next/link";
-import Logo from "./Logo";
+import { LogoFull } from "./Logo";
+import { ZONA_TEXTO, ESTADO } from "@/lib/zona";
 import { CONTACT_EMAIL, NAV } from "@/lib/site";
 
 export default function SiteFooter() {
   return (
     <footer className="mt-24 border-t border-brand-gold/20">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 text-sm text-brand-ivory/60 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Logo className="h-5 w-5 opacity-80" />
-          <span>© {new Date().getFullYear()} Prismal Mesh</span>
-        </div>
-        <nav aria-label="Pie de página" className="flex flex-wrap gap-6">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="hover:text-brand-goldLight">
-              {n.label}
-            </Link>
-          ))}
+      <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-[auto_1fr_1fr] sm:gap-16">
+        <LogoFull tone="dark" className="h-32 w-auto" />
+        <nav aria-label="Pie de página">
+          <p className="text-sm uppercase tracking-[0.2em] text-brand-gold">Navegación</p>
+          <ul className="mt-4 space-y-2 text-brand-ivory/70">
+            {NAV.map((n) => (
+              <li key={n.href}>
+                <Link href={n.href} className="hover:text-brand-goldLight">{n.label}</Link>
+              </li>
+            ))}
+          </ul>
         </nav>
-        <a href={`mailto:${CONTACT_EMAIL}`} className="break-all hover:text-brand-goldLight">
-          {CONTACT_EMAIL}
-        </a>
+        <div>
+          <p className="text-sm uppercase tracking-[0.2em] text-brand-gold">Contacto</p>
+          <a href={`mailto:${CONTACT_EMAIL}`} className="mt-4 block break-all text-brand-ivory/70 hover:text-brand-goldLight">
+            {CONTACT_EMAIL}
+          </a>
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-brand-ivory/50">
+            Entregas en {ZONA_TEXTO}, {ESTADO}.
+          </p>
+        </div>
+      </div>
+      <div className="border-t border-brand-gold/10">
+        <p className="mx-auto max-w-6xl px-6 py-5 text-sm text-brand-ivory/40">© {new Date().getFullYear()} Prismal Mesh</p>
       </div>
     </footer>
   );

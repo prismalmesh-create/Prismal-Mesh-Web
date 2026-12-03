@@ -17,9 +17,9 @@ export default function SiteHeader() {
   return (
     <header className="border-b border-brand-gold/20">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-        <Link href="/" className="flex items-center gap-3" onClick={() => setMenu(false)}>
-          <Logo />
-          <span className="font-display text-lg tracking-wide">Prismal Mesh</span>
+        <Link href="/" aria-label="Prismal Mesh, inicio" className="flex items-center gap-2.5" onClick={() => setMenu(false)}>
+          <Logo className="h-9 w-9 sm:h-10 sm:w-10" />
+          <span className="hidden whitespace-nowrap text-xs font-bold uppercase min-[430px]:inline tracking-[0.18em] sm:text-sm sm:tracking-[0.22em]">Prismal Mesh</span>
         </Link>
 
         <nav aria-label="Principal" className="hidden items-center gap-8 text-sm md:flex">

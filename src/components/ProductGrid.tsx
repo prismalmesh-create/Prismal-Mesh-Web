@@ -6,21 +6,14 @@ import { useCatalog } from "./CatalogProvider";
 import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
 import { resumen } from "@/lib/descripcion";
 
-const SHADES = ["#C5A059", "#DFC17B", "#9E7B3B"];
-
-// Ilustración provisional para los productos que todavía no tienen foto.
+// Imagen provisional para los productos que todavía no tienen foto: la marca de Prismal Mesh.
 export function Art({ seed }: { seed: number }) {
-  const a = SHADES[seed % 3];
-  const b = SHADES[(seed + 1) % 3];
-  const c = SHADES[(seed + 2) % 3];
-  const cut = 30 + ((seed * 13) % 30);
+  void seed;
   return (
-    <svg viewBox="0 0 100 100" className="aspect-square w-full" aria-hidden="true">
-      <rect width="100" height="100" fill="#17171a" />
-      <polygon points={`0,100 ${cut},12 100,100`} fill={a} />
-      <polygon points={`${cut},12 100,100 100,38`} fill={b} />
-      <polygon points={`0,100 ${cut},12 0,44`} fill={c} />
-    </svg>
+    <div className="flex aspect-square w-full items-center justify-center bg-[#17171a]" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo-mark.png" alt="" className="h-1/2 w-1/2 object-contain opacity-60" />
+    </div>
   );
 }
 

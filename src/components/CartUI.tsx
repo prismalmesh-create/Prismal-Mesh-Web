@@ -49,7 +49,7 @@ export function CartButton() {
     <button
       type="button"
       onClick={() => setOpen(true)}
-      className="rounded-sm border border-brand-gold/50 px-4 py-2 text-sm transition-colors hover:border-brand-goldLight hover:text-brand-goldLight"
+      className="whitespace-nowrap rounded-sm border border-brand-gold/50 px-3 py-2 text-sm transition-colors hover:border-brand-goldLight hover:text-brand-goldLight sm:px-4"
     >
       Carrito ({count})
     </button>
