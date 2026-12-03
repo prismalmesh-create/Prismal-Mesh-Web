@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCart } from "./CartProvider";
 import { useCatalog } from "./CatalogProvider";
 import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
+import { resumen } from "@/lib/descripcion";
 
 const SHADES = ["#C5A059", "#DFC17B", "#9E7B3B"];
 
@@ -21,21 +22,6 @@ export function Art({ seed }: { seed: number }) {
       <polygon points={`0,100 ${cut},12 0,44`} fill={c} />
     </svg>
   );
-}
-
-// Emojis (sin la bandera /u para no depender del target de TypeScript).
-const EMOJI = /[\u2600-\u27BF\uFE0F\u200D]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]/g;
-const PROMO = /precio especial|lanzamiento|unidades limitadas|oferta|apertura/i;
-
-// Resume la descripción para la tarjeta: quita emojis y viñetas, descarta las frases
-// promocionales (se convierten en una etiqueta) y deja una sola frase corta.
-export function resumen(text: string, max = 90) {
-  const clean = text.replace(EMOJI, "").replace(/[•·]/g, ". ").replace(/\s+/g, " ").trim();
-  const parts = (clean.match(/[^.!?]+[.!?]*/g) ?? []).map((x) => x.trim()).filter(Boolean);
-  const info = parts.filter((x) => !PROMO.test(x));
-  let out = (info[0] ?? parts[0] ?? "").replace(/[.\s]+$/, "");
-  if (out.length > max) out = out.slice(0, max).replace(/\s+\S*$/, "") + "…";
-  return { text: out, promo: info.length < parts.length };
 }
 
 export default function ProductGrid({ category, limit }: { category?: Category; limit?: number }) {
