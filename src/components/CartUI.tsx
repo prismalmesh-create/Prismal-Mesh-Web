@@ -54,10 +54,10 @@ export function CartButton() {
       type="button"
       onClick={() => setOpen(true)}
       aria-label={`Abrir carrito, ${count} ${count === 1 ? "producto" : "productos"}`}
-      className="relative flex h-11 items-center gap-2 rounded-full border border-brand-gold/50 px-4 text-sm transition-colors hover:border-brand-goldLight hover:text-brand-goldLight"
+      className="relative flex h-11 items-center gap-2 rounded-full border border-brand-gold/50 px-3 text-sm lg:px-4 transition-colors hover:border-brand-goldLight hover:text-brand-goldLight"
     >
       <IconCart className="h-5 w-5" />
-      <span>Carrito</span>
+      <span className="hidden lg:inline">Carrito</span>
       {count > 0 && (
         <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-gold px-1.5 text-xs font-semibold text-brand-black">
           {count}

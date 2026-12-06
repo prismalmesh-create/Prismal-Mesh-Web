@@ -16,6 +16,9 @@ export default function SiteFooter() {
                 <Link href={n.href} className="inline-flex min-h-11 items-center hover:text-brand-goldLight">{n.label}</Link>
               </li>
             ))}
+            <li>
+              <Link href="/contacto/#preguntas" className="inline-flex min-h-11 items-center hover:text-brand-goldLight">Preguntas frecuentes</Link>
+            </li>
           </ul>
         </nav>
         <div>

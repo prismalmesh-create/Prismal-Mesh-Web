@@ -2,7 +2,8 @@ import Link from "next/link";
 import ProductGrid from "@/components/ProductGrid";
 import { LogoFull } from "@/components/Logo";
 import { IconGift, IconShield, IconTruck } from "@/components/Icons";
-import { CONTACT_EMAIL, categories, reasons } from "@/lib/site";
+import { CONTACT_EMAIL, categories, faqs, reasons } from "@/lib/site";
+import Faq from "@/components/Faq";
 import { FREE_SHIPPING_FROM, SHIPPING_FEE } from "@/lib/products";
 import { ESTADO, ZONA_TEXTO } from "@/lib/zona";
 
@@ -99,7 +100,7 @@ export default function Home() {
               Ver todo
             </Link>
           </div>
-          <ProductGrid limit={6} />
+          <ProductGrid limit={8} />
         </div>
       </section>
 
@@ -132,6 +133,22 @@ export default function Home() {
               </div>
             ))}
           </dl>
+        </div>
+      </section>
+
+      {/* Preguntas frecuentes (las primeras tres) */}
+      <section className="border-t border-brand-gold/20">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1fr_2fr]">
+          <div>
+            <h2 className="font-display text-3xl sm:text-4xl">Preguntas frecuentes</h2>
+            <Link
+              href="/contacto/#preguntas"
+              className="mt-5 inline-flex h-11 items-center rounded-full border border-brand-gold/40 px-5 text-sm font-medium text-brand-goldLight hover:border-brand-goldLight"
+            >
+              Ver todas las preguntas
+            </Link>
+          </div>
+          <Faq items={faqs.slice(0, 3)} />
         </div>
       </section>
 

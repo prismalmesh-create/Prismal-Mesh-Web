@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import ProductGrid, { filtrar } from "@/components/ProductGrid";
+import ProductGrid, { filtrar, type Orden } from "@/components/ProductGrid";
 import { useCatalog } from "@/components/CatalogProvider";
 import { IconClose, IconSearch } from "@/components/Icons";
 import { categories } from "@/lib/site";
@@ -16,9 +16,19 @@ function Catalog() {
   const [cat, setCat] = useState<Category | undefined>(
     categories.some((c) => c.id === initial) ? (initial as Category) : undefined
   );
-  const [q, setQ] = useState("");
+  const qParam = params.get("q") ?? "";
+  const [q, setQ] = useState(qParam);
+  const [orden, setOrden] = useState<Orden>("recomendados");
   const inputRef = useRef<HTMLInputElement>(null);
   const { products, status } = useCatalog();
+
+  // Búsqueda hecha desde la barra superior (computadora).
+  useEffect(() => {
+    if (qParam) {
+      setQ(qParam);
+      setCat(undefined);
+    }
+  }, [qParam]);
 
   // Desde la lupa de la barra superior se llega con el buscador ya activo.
   useEffect(() => {
@@ -31,6 +41,11 @@ function Catalog() {
     }`;
 
   const total = status === "ready" ? filtrar(products, cat, q).length : null;
+  const cuenta = (c?: Category) => (status === "ready" ? filtrar(products, c).length : null);
+  const n = (c?: Category) => {
+    const k = cuenta(c);
+    return k === null ? null : <span className="ml-1.5 opacity-70">({k})</span>;
+  };
   const clearAll = () => {
     setQ("");
     setCat(undefined);
@@ -38,7 +53,7 @@ function Catalog() {
 
   return (
     <>
-      <form role="search" onSubmit={(e) => (e.preventDefault(), inputRef.current?.blur())} className="relative mt-5">
+      <form role="search" onSubmit={(e) => (e.preventDefault(), inputRef.current?.blur())} className="relative mt-5 max-w-2xl">
         <IconSearch className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-brand-ivory/60" />
         <label htmlFor="buscar" className="sr-only">Buscar productos</label>
         <input
@@ -69,22 +84,36 @@ function Catalog() {
         aria-label="Filtrar por categoría"
       >
         <button type="button" aria-pressed={!cat} onClick={() => setCat(undefined)} className={chip(!cat)}>
-          Todo
+          Todo{n()}
         </button>
         {categories.map((c) => (
           <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id as Category)} className={chip(cat === c.id)}>
             {c.name}
+            {n(c.id as Category)}
           </button>
         ))}
       </div>
 
-      {total !== null && total > 0 && (
-        <p className="mt-4 text-sm text-brand-ivory/70" aria-live="polite">
-          {total} {total === 1 ? "producto" : "productos"}
+      <div className="mt-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-brand-ivory/75" aria-live="polite">
+          {total === null ? "" : `${total} ${total === 1 ? "producto" : "productos"}`}
+          {q.trim() && total !== null ? ` para “${q.trim()}”` : ""}
         </p>
-      )}
+        <label className="flex items-center gap-2 text-sm text-brand-ivory/75">
+          Ordenar:
+          <select
+            value={orden}
+            onChange={(e) => setOrden(e.target.value as Orden)}
+            className="h-11 rounded-full border border-brand-gold/40 bg-[#17171a] px-4 text-sm text-brand-ivory focus:border-brand-gold focus:outline-none"
+          >
+            <option value="recomendados">Recomendados</option>
+            <option value="precio-asc">Precio: menor a mayor</option>
+            <option value="precio-desc">Precio: mayor a menor</option>
+          </select>
+        </label>
+      </div>
 
-      <ProductGrid category={cat} query={q} onClear={clearAll} />
+      <ProductGrid category={cat} query={q} orden={orden} onClear={clearAll} />
       <p className="mt-10 text-center text-sm text-brand-ivory/70 sm:text-left">
         ¿No encuentras lo que buscas?{" "}
         <Link href="/contacto/" className="inline-block py-2 font-medium text-brand-goldLight underline underline-offset-4">

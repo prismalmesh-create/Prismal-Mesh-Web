@@ -52,3 +52,32 @@ export const reasons = [
     text: "Si tienes una duda sobre un producto o un pedido, te contesta una persona.",
   },
 ];
+
+// Preguntas frecuentes (página de Contacto y resumen en Inicio).
+// Revisa que las respuestas coincidan con cómo trabajas; cámbialas aquí y se actualizan en todo el sitio.
+export const faqs = [
+  {
+    q: "¿Cómo puedo pagar?",
+    a: "Con Mercado Pago: tarjeta de débito o crédito, transferencia o efectivo en tiendas de conveniencia. No necesitas tener cuenta de Mercado Pago para pagar con tarjeta.",
+  },
+  {
+    q: "¿Es seguro comprar aquí?",
+    a: "Sí. El pago se hace en la página de Mercado Pago; nosotros nunca vemos ni guardamos los datos de tu tarjeta.",
+  },
+  {
+    q: "¿A dónde entregan y cuánto cuesta el envío?",
+    a: "Entregamos en Tepeaca, Tecamachalco y Acatzingo, Puebla. El envío es gratis en compras desde $399; en compras menores cuesta $80.",
+  },
+  {
+    q: "¿Cómo sé que recibieron mi pedido?",
+    a: "Al terminar el pago te llega la confirmación al correo que escribiste. Con tu teléfono te avisamos cuando vayamos en camino.",
+  },
+  {
+    q: "Soy menor de edad, ¿puedo comprar?",
+    a: "Puedes armar tu carrito, pero pide a tu mamá, papá o un adulto de confianza que haga el pago y reciba el pedido contigo.",
+  },
+  {
+    q: "Tengo una duda sobre un producto o mi pedido",
+    a: "Escríbenos a prismalmesh@gmail.com y te contesta una persona.",
+  },
+];

@@ -36,7 +36,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es">
+    <html lang="es" suppressHydrationWarning>
+      <head>
+        {/* Aplica "letra grande" antes de pintar para que la página no brinque. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try{if(localStorage.getItem('prismal-texto'))document.documentElement.classList.add('texto-grande')}catch(e){}",
+          }}
+        />
+      </head>
       <body>
         <CatalogProvider>
           <CartProvider>

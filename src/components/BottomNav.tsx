@@ -57,7 +57,7 @@ export default function BottomNav() {
             <IconCart className="h-6 w-6" />
             {count > 0 && (
               <span
-                className={`absolute -top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-gold px-1 text-[11px] font-bold text-brand-black ${bump ? "pop" : ""}`}
+                className={`absolute -top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-gold px-1 text-[0.6875rem] font-bold text-brand-black ${bump ? "pop" : ""}`}
               >
                 {count}
               </span>

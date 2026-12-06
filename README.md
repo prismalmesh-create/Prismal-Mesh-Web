@@ -156,3 +156,12 @@ Pensada para personas de 12 a 50+ años, sobre todo desde el celular y la app An
 - **Página de producto** con barra fija abajo (precio + "Agregar al carrito") y datos de entrega y pago seguro.
 - **Carrito en 2 pasos** (productos → datos de entrega), con foto, botones grandes de cantidad, barra de avance hacia el envío gratis y campos de formulario grandes con ayudas.
 - Esqueletos de carga, estados vacíos con acción, animaciones cortas que se desactivan si el teléfono pide "reducir movimiento" y zoom con dos dedos permitido.
+
+### Mejoras para computadora y tableta (mismo público, 12 a 50+ años)
+
+- **Aviso superior** siempre visible: envío gratis desde $399, zona de entrega y formas de pago (se acorta en pantallas chicas).
+- **Botón "Aa"** en la barra superior para **agrandar la letra** de todo el sitio (y de la app). Se recuerda en ese navegador. Componente: `src/components/TextSizeToggle.tsx`.
+- **Buscador en la barra superior** en computadora (lleva a `/tienda/?q=...`).
+- **Tienda**: 3 columnas en tableta y 4 en computadora, **ordenar por precio**, contador de productos por categoría y los agotados al final.
+- **Producto**: la categoría es un enlace y abajo aparece **"También te puede gustar"** (misma categoría).
+- **Preguntas frecuentes** en Contacto (`/contacto/#preguntas`) y las tres primeras en Inicio. El texto se edita en `faqs` dentro de `src/lib/site.ts`; revisa que coincida con cómo trabajas.

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useCart } from "@/components/CartProvider";
 import { useCatalog } from "@/components/CatalogProvider";
 import Gallery from "@/components/Gallery";
+import ProductGrid from "@/components/ProductGrid";
 import { parseDescripcion } from "@/lib/descripcion";
 import { ZONA_TEXTO } from "@/lib/zona";
 import { CATEGORY_LABEL, FREE_SHIPPING_FROM, formatMXN, type Category } from "@/lib/products";
@@ -52,14 +53,18 @@ function Detail() {
   const label = soldOut ? "Agotado" : inCart > 0 ? `Agregar otro (${inCart} en carrito)` : "Agregar al carrito";
   const { promo, intro, puntos } = parseDescripcion(product.description);
   return (
+    <>
     <div className="grid gap-6 md:grid-cols-[1.1fr_1fr] md:gap-14">
       <div className="md:sticky md:top-24 md:self-start">
         <Gallery images={product.images} name={product.name} seed={index} />
       </div>
       <div>
-        <span className="inline-block rounded-full border border-brand-gold/40 px-3 py-1 text-xs text-brand-goldLight">
+        <Link
+          href={`/tienda/?categoria=${product.category}`}
+          className="inline-flex min-h-9 items-center rounded-full border border-brand-gold/40 px-3 text-xs text-brand-goldLight hover:border-brand-goldLight"
+        >
           {CATEGORY_LABEL[product.category as Category] ?? product.category}
-        </span>
+        </Link>
         <h1 className="mt-4 font-display text-3xl leading-tight sm:text-4xl">{product.name}</h1>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <p className="font-display text-4xl text-brand-goldLight">{formatMXN(product.price)}</p>
@@ -81,7 +86,7 @@ function Detail() {
         {puntos.length > 0 && (
           <ul className="mt-5 space-y-2.5">
             {puntos.map((t) => (
-              <li key={t} className="flex gap-3 text-[15px] leading-relaxed text-brand-ivory/80">
+              <li key={t} className="flex gap-3 text-[0.9375rem] leading-relaxed text-brand-ivory/80">
                 <svg viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m4 10.5 4 4 8-9" />
                 </svg>
@@ -132,6 +137,14 @@ function Detail() {
         </div>
       </div>
     </div>
+
+    {products.some((p) => p.category === product.category && p.id !== product.id) && (
+      <section className="mt-14 border-t border-brand-gold/20 pt-10 md:mt-20">
+        <h2 className="font-display text-2xl sm:text-3xl">También te puede gustar</h2>
+        <ProductGrid category={product.category as Category} exclude={product.id} limit={4} hideEmpty />
+      </section>
+    )}
+    </>
   );
 }
 

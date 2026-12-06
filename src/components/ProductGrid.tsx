@@ -21,14 +21,29 @@ export function Art({ seed }: { seed: number }) {
 // Quita acentos y mayúsculas para que "bocina" encuentre "Bocína" y viceversa.
 export const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function filtrar(products: Product[], category?: Category, query?: string) {
+export type Orden = "recomendados" | "precio-asc" | "precio-desc";
+
+export function filtrar(products: Product[], category?: Category, query?: string, orden: Orden = "recomendados", exclude?: string) {
   const q = normalizar(query?.trim() ?? "");
-  return products.filter(
-    (p) => (!category || p.category === category) && (!q || normalizar(`${p.name} ${p.description}`).includes(q))
+  const out = products.filter(
+    (p) =>
+      p.id !== exclude &&
+      (!category || p.category === category) &&
+      (!q || normalizar(`${p.name} ${p.description}`).includes(q))
   );
+  // Los agotados siempre al final, para que lo disponible se vea primero.
+  const disponible = (p: Product) => (p.stock > 0 ? 0 : 1);
+  return out
+    .map((p, i) => ({ p, i }))
+    .sort(
+      (a, b) =>
+        disponible(a.p) - disponible(b.p) ||
+        (orden === "precio-asc" ? a.p.price - b.p.price : orden === "precio-desc" ? b.p.price - a.p.price : a.i - b.i)
+    )
+    .map((x) => x.p);
 }
 
-const GRID = "grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3";
+const GRID = "grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4";
 
 function Skeleton({ n }: { n: number }) {
   return (
@@ -51,12 +66,18 @@ export default function ProductGrid({
   category,
   limit,
   query,
+  orden,
+  exclude,
   onClear,
+  hideEmpty,
 }: {
   category?: Category;
   limit?: number;
   query?: string;
+  orden?: Orden;
+  exclude?: string;
   onClear?: () => void;
+  hideEmpty?: boolean;
 }) {
   const { add, items } = useCart();
   const { products, status, reload } = useCatalog();
@@ -73,8 +94,9 @@ export default function ProductGrid({
       </div>
     );
   }
-  const shown = filtrar(products, category, query).slice(0, limit);
+  const shown = filtrar(products, category, query, orden, exclude).slice(0, limit);
   if (shown.length === 0) {
+    if (hideEmpty) return null;
     return (
       <div className="mt-10 rounded-2xl border border-dashed border-brand-gold/30 p-8 text-center">
         <p className="text-lg text-brand-ivory/90">
@@ -90,7 +112,7 @@ export default function ProductGrid({
     );
   }
 
-  const badge = "absolute rounded-full px-2 py-0.5 text-[11px] font-semibold shadow-sm sm:px-3 sm:py-1 sm:text-xs";
+  const badge = "absolute rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold shadow-sm sm:px-3 sm:py-1 sm:text-xs";
 
   return (
     <ul className={`mt-6 sm:mt-10 ${GRID}`}>
@@ -131,29 +153,29 @@ export default function ProductGrid({
               )}
             </Link>
 
-            <div className="flex flex-1 flex-col p-3 sm:p-5">
-              <h3 className="line-clamp-2 text-[15px] font-medium leading-snug sm:font-display sm:text-lg sm:font-normal">
+            <div className="flex flex-1 flex-col p-3 sm:p-4">
+              <h3 className="line-clamp-2 text-[0.9375rem] font-medium leading-snug sm:font-display sm:text-lg sm:font-normal">
                 <Link href={href} className="transition-colors hover:text-brand-goldLight">
                   {p.name}
                 </Link>
               </h3>
               {text && <p className="mt-2 hidden line-clamp-2 text-sm leading-relaxed text-brand-ivory/70 sm:block">{text}</p>}
 
-              <div className="mt-auto pt-3 sm:flex sm:items-end sm:justify-between sm:gap-3 sm:pt-5">
+              <div className="mt-auto pt-3 sm:pt-4">
                 <span className="block font-display text-xl text-brand-goldLight sm:text-2xl">{formatMXN(p.price)}</span>
                 <button
                   type="button"
                   disabled={soldOut}
                   onClick={() => add(p.id)}
                   aria-label={soldOut ? `${p.name} agotado` : `Agregar ${p.name} al carrito`}
-                  className="mt-2 flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-brand-gold px-4 text-sm font-semibold text-brand-black transition active:scale-95 hover:bg-brand-goldLight disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-brand-gold sm:mt-0 sm:w-auto"
+                  className="mt-2 flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-brand-gold px-4 text-sm font-semibold text-brand-black transition active:scale-95 hover:bg-brand-goldLight disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-brand-gold sm:h-12 sm:text-base"
                 >
                   {soldOut ? (
                     "Agotado"
                   ) : (
                     <>
                       <IconPlus className="h-4 w-4" />
-                      {inCart > 0 ? `Agregar (${inCart})` : "Agregar"}
+                      {inCart > 0 ? `Agregar (${inCart})` : "Agregar"}<span className="hidden sm:inline">{inCart > 0 ? "" : " al carrito"}</span>
                     </>
                   )}
                 </button>
