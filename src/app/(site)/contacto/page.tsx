@@ -8,7 +8,7 @@ export const metadata = {
 export default function Contacto() {
   return (
     <section className="bg-brand-ivory text-brand-black">
-      <div className="mx-auto max-w-6xl px-6 py-24">
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-24">
         <h1 className="font-display text-4xl sm:text-5xl">Contacto</h1>
         <p className="mt-4 max-w-md text-lg text-brand-gray">
           Escríbenos si tienes una duda sobre un producto o un pedido, o para saber de nuevos lanzamientos.

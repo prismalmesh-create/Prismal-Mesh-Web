@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useCart } from "./CartProvider";
 import { useCatalog } from "./CatalogProvider";
-import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
+import { CATEGORY_LABEL, formatMXN, type Category, type Product } from "@/lib/products";
 import { resumen } from "@/lib/descripcion";
+import { IconPlus } from "./Icons";
 
 // Imagen provisional para los productos que todavía no tienen foto: la marca de Prismal Mesh.
 export function Art({ seed }: { seed: number }) {
@@ -17,40 +18,91 @@ export function Art({ seed }: { seed: number }) {
   );
 }
 
-export default function ProductGrid({ category, limit }: { category?: Category; limit?: number }) {
-  const { add } = useCart();
+// Quita acentos y mayúsculas para que "bocina" encuentre "Bocína" y viceversa.
+export const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export function filtrar(products: Product[], category?: Category, query?: string) {
+  const q = normalizar(query?.trim() ?? "");
+  return products.filter(
+    (p) => (!category || p.category === category) && (!q || normalizar(`${p.name} ${p.description}`).includes(q))
+  );
+}
+
+const GRID = "grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3";
+
+function Skeleton({ n }: { n: number }) {
+  return (
+    <ul className={`mt-6 sm:mt-10 ${GRID}`} aria-label="Cargando productos" aria-busy="true">
+      {Array.from({ length: n }, (_, i) => (
+        <li key={i} className="overflow-hidden rounded-2xl border border-brand-gold/10">
+          <div className="skeleton aspect-square" />
+          <div className="space-y-2 p-3 sm:p-5">
+            <div className="skeleton h-4 w-4/5 rounded" />
+            <div className="skeleton h-4 w-2/5 rounded" />
+            <div className="skeleton mt-3 h-11 rounded-full" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function ProductGrid({
+  category,
+  limit,
+  query,
+  onClear,
+}: {
+  category?: Category;
+  limit?: number;
+  query?: string;
+  onClear?: () => void;
+}) {
+  const { add, items } = useCart();
   const { products, status, reload } = useCatalog();
 
-  if (status === "loading") {
-    return <p className="mt-12 text-brand-ivory/70">Cargando productos…</p>;
-  }
+  if (status === "loading") return <Skeleton n={limit ?? 4} />;
   if (status === "error") {
     return (
-      <div className="mt-12 text-brand-ivory/70">
-        <p>No pudimos cargar los productos.</p>
-        <button type="button" onClick={reload} className="mt-3 underline underline-offset-4">
+      <div className="mt-10 rounded-2xl border border-brand-gold/25 p-6 text-center text-brand-ivory/80">
+        <p className="text-lg">No pudimos cargar los productos.</p>
+        <p className="mt-1 text-sm text-brand-ivory/70">Revisa tu conexión a internet.</p>
+        <button type="button" onClick={reload} className="mt-4 h-12 rounded-full bg-brand-gold px-8 font-medium text-brand-black">
           Reintentar
         </button>
       </div>
     );
   }
-  const shown = products.filter((p) => !category || p.category === category).slice(0, limit);
+  const shown = filtrar(products, category, query).slice(0, limit);
   if (shown.length === 0) {
-    return <p className="mt-12 text-brand-ivory/70">Pronto tendremos productos disponibles.</p>;
+    return (
+      <div className="mt-10 rounded-2xl border border-dashed border-brand-gold/30 p-8 text-center">
+        <p className="text-lg text-brand-ivory/90">
+          {query ? `No encontramos productos con “${query.trim()}”.` : "Pronto tendremos productos en esta categoría."}
+        </p>
+        <p className="mt-1 text-sm text-brand-ivory/70">Prueba con otra palabra o revisa otra categoría.</p>
+        {onClear && (
+          <button type="button" onClick={onClear} className="mt-4 h-12 rounded-full border border-brand-gold/60 px-6 text-brand-goldLight">
+            Ver todos los productos
+          </button>
+        )}
+      </div>
+    );
   }
 
-  const badge = "absolute rounded-full px-3 py-1 text-xs font-medium shadow-sm";
+  const badge = "absolute rounded-full px-2 py-0.5 text-[11px] font-semibold shadow-sm sm:px-3 sm:py-1 sm:text-xs";
 
   return (
-    <ul className="mt-10 grid gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+    <ul className={`mt-6 sm:mt-10 ${GRID}`}>
       {shown.map((p, i) => {
         const soldOut = p.stock <= 0;
         const href = `/producto/?id=${encodeURIComponent(p.id)}`;
         const { text, promo } = resumen(p.description);
+        const inCart = items.find((it) => it.product.id === p.id)?.qty ?? 0;
         return (
           <li
             key={p.id}
-            className="group flex flex-col overflow-hidden rounded-xl border border-brand-gold/20 bg-gradient-to-b from-[#1a1a1e] to-[#121214] transition duration-300 hover:border-brand-gold/60 hover:shadow-[0_12px_40px_-12px_rgba(197,160,89,0.35)] motion-safe:hover:-translate-y-1"
+            className="group flex flex-col overflow-hidden rounded-2xl border border-brand-gold/20 bg-gradient-to-b from-[#1a1a1e] to-[#121214] transition duration-300 hover:border-brand-gold/60 hover:shadow-[0_12px_40px_-12px_rgba(197,160,89,0.35)] motion-safe:hover:-translate-y-1"
           >
             <Link href={href} aria-label={`Ver ${p.name}`} className="relative block overflow-hidden">
               {p.images[0] ? (
@@ -59,47 +111,51 @@ export default function ProductGrid({ category, limit }: { category?: Category; 
                   src={p.images[0]}
                   alt={p.name}
                   loading="lazy"
-                  className={`aspect-square w-full bg-gradient-to-b from-white to-[#efece4] object-contain p-5 transition duration-500 motion-safe:group-hover:scale-105 ${soldOut ? "opacity-50" : ""}`}
+                  className={`aspect-square w-full bg-gradient-to-b from-white to-[#efece4] object-contain p-3 transition duration-500 motion-safe:group-hover:scale-105 sm:p-5 ${soldOut ? "opacity-50" : ""}`}
                 />
               ) : (
                 <Art seed={i} />
               )}
-              <span className={`${badge} left-3 top-3 bg-brand-black/85 text-brand-goldLight backdrop-blur`}>
+              <span className={`${badge} left-3 top-3 hidden bg-brand-black/85 text-brand-goldLight backdrop-blur sm:inline`}>
                 {CATEGORY_LABEL[p.category as Category] ?? p.category}
               </span>
               {soldOut ? (
-                <span className={`${badge} right-3 top-3 bg-brand-ivory text-brand-black`}>Agotado</span>
+                <span className={`${badge} right-2 top-2 bg-brand-ivory text-brand-black sm:right-3 sm:top-3`}>Agotado</span>
               ) : promo ? (
-                <span className={`${badge} right-3 top-3 bg-brand-gold text-brand-black`}>Lanzamiento</span>
+                <span className={`${badge} right-2 top-2 bg-brand-gold text-brand-black sm:right-3 sm:top-3`}>🔥 Lanzamiento</span>
               ) : null}
               {!soldOut && p.stock <= 3 && (
-                <span className={`${badge} bottom-3 left-3 bg-brand-black/85 text-brand-goldLight backdrop-blur`}>
+                <span className={`${badge} bottom-2 left-2 bg-brand-black/85 text-brand-goldLight backdrop-blur sm:bottom-3 sm:left-3`}>
                   {p.stock === 1 ? "¡Última pieza!" : `Quedan ${p.stock}`}
                 </span>
               )}
             </Link>
 
-            <div className="flex flex-1 flex-col p-5">
-              <h3 className="line-clamp-2 font-display text-lg leading-snug">
+            <div className="flex flex-1 flex-col p-3 sm:p-5">
+              <h3 className="line-clamp-2 text-[15px] font-medium leading-snug sm:font-display sm:text-lg sm:font-normal">
                 <Link href={href} className="transition-colors hover:text-brand-goldLight">
                   {p.name}
                 </Link>
               </h3>
-              {text && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-brand-ivory/60">{text}</p>}
+              {text && <p className="mt-2 hidden line-clamp-2 text-sm leading-relaxed text-brand-ivory/70 sm:block">{text}</p>}
 
-              <div className="mt-auto flex items-end justify-between gap-3 pt-5">
-                <span className="font-display text-2xl text-brand-goldLight">{formatMXN(p.price)}</span>
+              <div className="mt-auto pt-3 sm:flex sm:items-end sm:justify-between sm:gap-3 sm:pt-5">
+                <span className="block font-display text-xl text-brand-goldLight sm:text-2xl">{formatMXN(p.price)}</span>
                 <button
                   type="button"
                   disabled={soldOut}
                   onClick={() => add(p.id)}
                   aria-label={soldOut ? `${p.name} agotado` : `Agregar ${p.name} al carrito`}
-                  className="flex items-center gap-1.5 rounded-full bg-brand-gold px-4 py-2 text-sm font-medium text-brand-black transition-colors hover:bg-brand-goldLight disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-brand-gold"
+                  className="mt-2 flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-brand-gold px-4 text-sm font-semibold text-brand-black transition active:scale-95 hover:bg-brand-goldLight disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-brand-gold sm:mt-0 sm:w-auto"
                 >
-                  <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-                    <path d="M10 3a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2h-5v5a1 1 0 1 1-2 0v-5H4a1 1 0 1 1 0-2h5V4a1 1 0 0 1 1-1Z" />
-                  </svg>
-                  {soldOut ? "Agotado" : "Agregar"}
+                  {soldOut ? (
+                    "Agotado"
+                  ) : (
+                    <>
+                      <IconPlus className="h-4 w-4" />
+                      {inCart > 0 ? `Agregar (${inCart})` : "Agregar"}
+                    </>
+                  )}
                 </button>
               </div>
             </div>

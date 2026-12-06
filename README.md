@@ -144,3 +144,15 @@ Mientras `NEXT_PUBLIC_CHECKOUT_URL` no exista, el carrito funciona pero no apare
 6. **Prueba** con las credenciales y tarjetas de prueba de Mercado Pago. Cuando todo funcione, cambia el secreto `MP_ACCESS_TOKEN` por el de producción.
 
 Cuando Mercado Pago confirma un pago, el webhook marca el pedido como `paid` y descuenta el stock. Los pedidos quedan en la tabla `orders` (estado `pending`, `paid`, `failed`, `refunded` o `review`). Nunca pongas claves secretas en el código ni en el repositorio.
+
+## Experiencia de uso (celular y app)
+
+Pensada para personas de 12 a 50+ años, sobre todo desde el celular y la app Android (que muestra este mismo sitio):
+
+- **Barra inferior** en celular (Inicio, Tienda, Carrito, Nosotros, Contacto) al alcance del pulgar, con contador del carrito. Componente: `src/components/BottomNav.tsx`.
+- **Botones y enlaces de al menos 44–48 px** de alto, texto base de 16 px y textos secundarios con más contraste.
+- **Tienda en 2 columnas** en celular, **buscador** (ignora acentos y mayúsculas) y filtros de categoría en una fila deslizable. La lupa de la barra superior abre la tienda con el buscador activo (`/tienda/?buscar=1`).
+- **Agregar al carrito no interrumpe**: aparece un aviso breve con "Ver" y cuánto falta para el envío gratis, en vez de abrir el carrito.
+- **Página de producto** con barra fija abajo (precio + "Agregar al carrito") y datos de entrega y pago seguro.
+- **Carrito en 2 pasos** (productos → datos de entrega), con foto, botones grandes de cantidad, barra de avance hacia el envío gratis y campos de formulario grandes con ayudas.
+- Esqueletos de carga, estados vacíos con acción, animaciones cortas que se desactivan si el teléfono pide "reducir movimiento" y zoom con dos dedos permitido.

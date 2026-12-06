@@ -8,16 +8,28 @@ import { useCatalog } from "@/components/CatalogProvider";
 import Gallery from "@/components/Gallery";
 import { parseDescripcion } from "@/lib/descripcion";
 import { ZONA_TEXTO } from "@/lib/zona";
-import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
+import { CATEGORY_LABEL, FREE_SHIPPING_FROM, formatMXN, type Category } from "@/lib/products";
+import { IconBack, IconPlus, IconShield, IconTruck } from "@/components/Icons";
 
 function Detail() {
   const id = useSearchParams().get("id");
-  const { add } = useCart();
+  const { add, items } = useCart();
   const { products, status, reload } = useCatalog();
   const product = products.find((p) => p.id === id);
   const index = Math.max(0, products.findIndex((p) => p.id === id));
 
-  if (status === "loading") return <p className="text-brand-ivory/70">Cargando producto…</p>;
+  if (status === "loading") {
+    return (
+      <div className="grid gap-8 md:grid-cols-[1.1fr_1fr]" aria-busy="true" aria-label="Cargando producto">
+        <div className="skeleton aspect-square rounded-2xl" />
+        <div className="space-y-3">
+          <div className="skeleton h-8 w-4/5 rounded" />
+          <div className="skeleton h-10 w-1/3 rounded" />
+          <div className="skeleton h-24 rounded" />
+        </div>
+      </div>
+    );
+  }
   if (status === "error") {
     return (
       <div className="text-brand-ivory/70">
@@ -36,9 +48,11 @@ function Detail() {
   }
 
   const soldOut = product.stock <= 0;
+  const inCart = items.find((it) => it.product.id === product.id)?.qty ?? 0;
+  const label = soldOut ? "Agotado" : inCart > 0 ? `Agregar otro (${inCart} en carrito)` : "Agregar al carrito";
   const { promo, intro, puntos } = parseDescripcion(product.description);
   return (
-    <div className="grid gap-10 md:grid-cols-[1.1fr_1fr] md:gap-14">
+    <div className="grid gap-6 md:grid-cols-[1.1fr_1fr] md:gap-14">
       <div className="md:sticky md:top-24 md:self-start">
         <Gallery images={product.images} name={product.name} seed={index} />
       </div>
@@ -63,11 +77,11 @@ function Detail() {
             {promo}
           </p>
         )}
-        {intro && <p className="mt-5 whitespace-pre-line leading-relaxed text-brand-ivory/80">{intro}</p>}
+        {intro && <p className="mt-5 whitespace-pre-line leading-relaxed text-brand-ivory/85">{intro}</p>}
         {puntos.length > 0 && (
           <ul className="mt-5 space-y-2.5">
             {puntos.map((t) => (
-              <li key={t} className="flex gap-3 text-sm leading-relaxed text-brand-ivory/75">
+              <li key={t} className="flex gap-3 text-[15px] leading-relaxed text-brand-ivory/80">
                 <svg viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m4 10.5 4 4 8-9" />
                 </svg>
@@ -77,15 +91,45 @@ function Detail() {
           </ul>
         )}
 
+        {/* Computadora: botón en la columna. Celular: barra fija abajo, al alcance del pulgar. */}
         <button
           type="button"
           disabled={soldOut}
           onClick={() => add(product.id)}
-          className="mt-8 w-full rounded-full bg-brand-gold px-6 py-4 text-lg font-medium text-brand-black transition-colors hover:bg-brand-goldLight disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-gold sm:w-auto sm:px-12"
+          className="mt-8 hidden h-14 items-center justify-center gap-2 rounded-full bg-brand-gold px-12 text-lg font-semibold text-brand-black transition hover:bg-brand-goldLight active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-gold md:flex"
         >
-          {soldOut ? "Agotado" : "Agregar al carrito"}
+          {!soldOut && <IconPlus />}
+          {label}
         </button>
-        <p className="mt-4 text-sm text-brand-ivory/55">Entregamos en {ZONA_TEXTO}, Puebla.</p>
+
+        <ul className="mt-6 space-y-3 rounded-2xl border border-brand-gold/20 p-4 text-sm text-brand-ivory/85">
+          <li className="flex items-start gap-3">
+            <IconTruck className="h-6 w-6 shrink-0 text-brand-gold" />
+            <span>Entrega en {ZONA_TEXTO}, Puebla. <strong className="text-brand-goldLight">Envío gratis desde {formatMXN(FREE_SHIPPING_FROM)}</strong>.</span>
+          </li>
+          <li className="flex items-start gap-3">
+            <IconShield className="h-6 w-6 shrink-0 text-brand-gold" />
+            <span>Pago seguro con Mercado Pago: tarjeta, transferencia o efectivo.</span>
+          </li>
+        </ul>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-brand-gold/25 bg-brand-black/95 px-4 py-3 backdrop-blur md:hidden">
+        <div className="mx-auto flex max-w-lg items-center gap-3">
+          <div className="min-w-0">
+            <p className="font-display text-2xl leading-none text-brand-goldLight">{formatMXN(product.price)}</p>
+            {inCart > 0 && <p className="mt-1 text-xs text-brand-ivory/75">{inCart} en tu carrito</p>}
+          </div>
+          <button
+            type="button"
+            disabled={soldOut}
+            onClick={() => add(product.id)}
+            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand-gold font-semibold text-brand-black transition active:scale-[0.98] disabled:opacity-50"
+          >
+            {!soldOut && <IconPlus />}
+            {soldOut ? "Agotado" : "Agregar al carrito"}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -93,9 +137,9 @@ function Detail() {
 
 export default function ProductView() {
   return (
-    <section className="mx-auto max-w-6xl px-6 py-12">
-      <Link href="/tienda/" className="mb-8 inline-block text-sm text-brand-ivory/70 underline underline-offset-4 hover:text-brand-goldLight">
-        ← Volver a la tienda
+    <section className="mx-auto max-w-6xl px-4 pb-24 pt-4 sm:px-6 md:py-12">
+      <Link href="/tienda/" className="-ml-2 mb-4 inline-flex h-11 items-center gap-1 rounded-full px-2 text-brand-ivory/85 hover:text-brand-goldLight md:mb-8">
+        <IconBack /> Volver a la tienda
       </Link>
       <Suspense fallback={null}>
         <Detail />

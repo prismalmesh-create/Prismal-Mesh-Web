@@ -1,26 +1,73 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import ProductGrid from "@/components/ProductGrid";
+import ProductGrid, { filtrar } from "@/components/ProductGrid";
+import { useCatalog } from "@/components/CatalogProvider";
+import { IconClose, IconSearch } from "@/components/Icons";
 import { categories } from "@/lib/site";
 import type { Category } from "@/lib/products";
 
 function Catalog() {
   const params = useSearchParams();
   const initial = params.get("categoria");
+  const wantsSearch = params.get("buscar");
   const [cat, setCat] = useState<Category | undefined>(
     categories.some((c) => c.id === initial) ? (initial as Category) : undefined
   );
+  const [q, setQ] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { products, status } = useCatalog();
+
+  // Desde la lupa de la barra superior se llega con el buscador ya activo.
+  useEffect(() => {
+    if (wantsSearch) inputRef.current?.focus();
+  }, [wantsSearch]);
+
   const chip = (active: boolean) =>
-    `rounded-sm border px-4 py-2 text-sm transition-colors ${
-      active ? "border-brand-gold bg-brand-gold text-brand-black" : "border-brand-gold/40 hover:border-brand-goldLight"
+    `flex h-11 shrink-0 items-center rounded-full border px-5 text-sm font-medium transition-colors ${
+      active ? "border-brand-gold bg-brand-gold text-brand-black" : "border-brand-gold/40 text-brand-ivory/90 hover:border-brand-goldLight"
     }`;
+
+  const total = status === "ready" ? filtrar(products, cat, q).length : null;
+  const clearAll = () => {
+    setQ("");
+    setCat(undefined);
+  };
 
   return (
     <>
-      <div className="mt-8 flex flex-wrap gap-3" role="group" aria-label="Filtrar por categoría">
+      <form role="search" onSubmit={(e) => (e.preventDefault(), inputRef.current?.blur())} className="relative mt-5">
+        <IconSearch className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-brand-ivory/60" />
+        <label htmlFor="buscar" className="sr-only">Buscar productos</label>
+        <input
+          ref={inputRef}
+          id="buscar"
+          type="search"
+          enterKeyHint="search"
+          placeholder="¿Qué estás buscando?"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className="h-12 w-full rounded-full border border-brand-gold/40 bg-[#17171a] pl-12 pr-12 text-base text-brand-ivory placeholder:text-brand-ivory/50 focus:border-brand-gold focus:outline-none focus:ring-2 focus:ring-brand-gold/40 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {q && (
+          <button
+            type="button"
+            onClick={() => setQ("")}
+            aria-label="Borrar búsqueda"
+            className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-brand-ivory/70"
+          >
+            <IconClose className="h-5 w-5" />
+          </button>
+        )}
+      </form>
+
+      <div
+        className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+        role="group"
+        aria-label="Filtrar por categoría"
+      >
         <button type="button" aria-pressed={!cat} onClick={() => setCat(undefined)} className={chip(!cat)}>
           Todo
         </button>
@@ -30,9 +77,19 @@ function Catalog() {
           </button>
         ))}
       </div>
-      <ProductGrid category={cat} />
-      <p className="mt-10 text-sm text-brand-ivory/50">
-        ¿No encuentras lo que buscas? <Link href="/contacto/" className="underline underline-offset-4 hover:text-brand-goldLight">Escríbenos</Link>.
+
+      {total !== null && total > 0 && (
+        <p className="mt-4 text-sm text-brand-ivory/70" aria-live="polite">
+          {total} {total === 1 ? "producto" : "productos"}
+        </p>
+      )}
+
+      <ProductGrid category={cat} query={q} onClear={clearAll} />
+      <p className="mt-10 text-center text-sm text-brand-ivory/70 sm:text-left">
+        ¿No encuentras lo que buscas?{" "}
+        <Link href="/contacto/" className="inline-block py-2 font-medium text-brand-goldLight underline underline-offset-4">
+          Escríbenos
+        </Link>
       </p>
     </>
   );
@@ -40,8 +97,8 @@ function Catalog() {
 
 export default function TiendaView() {
   return (
-    <section className="mx-auto max-w-6xl px-6 py-16">
-      <h1 className="font-display text-4xl sm:text-5xl">Tienda</h1>
+    <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-14">
+      <h1 className="font-display text-3xl sm:text-5xl">Tienda</h1>
       <Suspense fallback={null}>
         <Catalog />
       </Suspense>

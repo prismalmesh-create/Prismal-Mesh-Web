@@ -16,7 +16,7 @@ import {
 
 export type Address = { state: string; city: string; zip: string; neighborhood: string };
 
-const input = "mt-1 w-full border border-brand-black/30 bg-white px-3 py-2 text-base";
+const input = "field mt-1";
 
 export default function AddressFields({
   value,
@@ -124,12 +124,12 @@ export default function AddressFields({
   return (
     <>
       <label className="block text-sm">
-        <span className="text-brand-gray">Estado</span>
+        <span className="font-medium text-brand-black/80">Estado</span>
         <input type="text" value={ESTADO} readOnly className={`${input} bg-brand-black/5`} />
       </label>
 
       <label className="block text-sm">
-        <span className="text-brand-gray">Municipio</span>
+        <span className="font-medium text-brand-black/80">Municipio</span>
         <select
           required
           value={value.city}
@@ -147,7 +147,7 @@ export default function AddressFields({
       </label>
 
       <label className="block text-sm">
-        <span className="text-brand-gray">Código postal</span>
+        <span className="font-medium text-brand-black/80">Código postal</span>
         <input
           ref={zipRef}
           type="text"
@@ -163,7 +163,7 @@ export default function AddressFields({
       </label>
 
       <label className="col-span-2 block text-sm">
-        <span className="text-brand-gray">
+        <span className="font-medium text-brand-black/80">
           Colonia o pueblo{busy ? " (buscando…)" : ""}
         </span>
         {manual ? (

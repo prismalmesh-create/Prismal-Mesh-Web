@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { CartProvider } from "@/components/CartProvider";
 import { CatalogProvider } from "@/components/CatalogProvider";
-import { CartDrawer } from "@/components/CartUI";
+import { AddedToast, CartDrawer } from "@/components/CartUI";
 
 const DESCRIPTION =
   "Tienda en línea con productos seleccionados de tecnología, belleza y estilo de vida para tu día a día.";
@@ -22,6 +22,14 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", images: ["/og.png"] },
 };
 
+// El zoom con dos dedos se deja activo a propósito: ayuda a quien necesita letra más grande.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0E0E10",
+};
+
 export default function RootLayout({
   children,
 }: {
@@ -34,6 +42,7 @@ export default function RootLayout({
           <CartProvider>
             {children}
             <CartDrawer />
+            <AddedToast />
           </CartProvider>
         </CatalogProvider>
       </body>

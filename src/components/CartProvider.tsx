@@ -6,6 +6,7 @@ import { useCatalog } from "./CatalogProvider";
 
 type Lines = Record<string, number>;
 type Item = { product: Product; qty: number };
+export type Added = { name: string; image?: string; key: number };
 
 type CartContextValue = {
   items: Item[];
@@ -16,6 +17,9 @@ type CartContextValue = {
   add: (id: string) => void;
   setQty: (id: string, qty: number) => void;
   clear: () => void;
+  // Último producto agregado: se muestra un aviso breve en vez de abrir el carrito.
+  added: Added | null;
+  dismissAdded: () => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -38,6 +42,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<Lines>({});
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
+  const [added, setAdded] = useState<Added | null>(null);
 
   useEffect(() => {
     try {
@@ -79,9 +84,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const max = maxFor(id);
       if (max <= 0) return;
       setLines((l) => ({ ...l, [id]: Math.min((l[id] ?? 0) + 1, max) }));
-      setOpen(true);
+      const p = products.find((x) => x.id === id);
+      if (p) setAdded({ name: p.name, image: p.images[0], key: Date.now() });
     },
-    [maxFor]
+    [maxFor, products]
   );
 
   const setQty = useCallback(
@@ -97,6 +103,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const clear = useCallback(() => setLines({}), []);
+  const dismissAdded = useCallback(() => setAdded(null), []);
 
   const value = useMemo<CartContextValue>(() => {
     const items = products
@@ -111,8 +118,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       add,
       setQty,
       clear,
+      added,
+      dismissAdded,
     };
-  }, [products, lines, open, add, setQty, clear]);
+  }, [products, lines, open, add, setQty, clear, added, dismissAdded]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
