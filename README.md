@@ -165,3 +165,22 @@ Pensada para personas de 12 a 50+ años, sobre todo desde el celular y la app An
 - **Tienda**: 3 columnas en tableta y 4 en computadora, **ordenar por precio**, contador de productos por categoría y los agotados al final.
 - **Producto**: la categoría es un enlace y abajo aparece **"También te puede gustar"** (misma categoría).
 - **Preguntas frecuentes** en Contacto (`/contacto/#preguntas`) y las tres primeras en Inicio. El texto se edita en `faqs` dentro de `src/lib/site.ts`; revisa que coincida con cómo trabajas.
+
+## Pedidos y entregas (logística)
+
+En `/admin` hay dos pestañas: **Pedidos** (se abre primero) y **Productos**. La pestaña Pedidos muestra un contador con lo que falta por entregar.
+
+**Flujo de cada pedido pagado:** Por preparar → Preparando → En camino → Entregado. Si el repartidor no encuentra al cliente se marca **No se entregó** y luego "Reintentar entrega". También se puede cambiar a cualquier estado con "Cambiar a" (por ejemplo, Cancelado).
+
+En cada pedido:
+- Dirección completa, referencias, botón **Mapa** (Google Maps), **llamar** y **correo**.
+- Productos, envío y total.
+- **Mandar al repartidor**: abre WhatsApp con todos los datos de entrega y si está pagado o hay que cobrar.
+- **Avisar al cliente**: abre WhatsApp al número del cliente con un mensaje según el estado (preparando, en camino, entregado o no entregado). Se puede editar antes de enviar.
+- **Notas internas** (no las ve el cliente).
+
+Arriba: **Ruta del día por WhatsApp** / **Copiar ruta** junta todos los pedidos pendientes agrupados por municipio (Tepeaca, Tecamachalco, Acatzingo) para mandárselos al repartidor en un solo mensaje.
+
+Filtros: Por entregar · Problemas (pago por revisar o no entregados) · Entregados · Sin pagar (el cliente abrió el pago y no lo terminó: **no entregar**) · Todos. La lista se actualiza sola cada minuto.
+
+**Seguridad** (migración `supabase/migrations/0005_orders_delivery.sql`): solo los administradores pueden ver pedidos, y desde el panel solo se pueden cambiar `delivery_status`, `delivery_notes` y `delivered_at`. El estado del pago, el total, los productos y los datos del cliente solo los escriben las funciones del servidor.

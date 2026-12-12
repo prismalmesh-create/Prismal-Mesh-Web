@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/config";
 import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
+import OrdersPanel from "./OrdersPanel";
 
 const BUCKET = "product-images";
 
@@ -83,6 +84,8 @@ export default function AdminApp() {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [showPw, setShowPw] = useState(false);
   const [msg, setMsg] = useState("");
+  const [tab, setTab] = useState<"pedidos" | "productos">("pedidos");
+  const [pendientes, setPendientes] = useState<number | null>(null);
 
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => setSession(data.session));
@@ -181,7 +184,31 @@ export default function AdminApp() {
           {msg}
         </p>
       )}
-      {editing ? (
+      <div className="mb-6 grid grid-cols-2 gap-2 rounded-full bg-brand-black/5 p-1" role="tablist" aria-label="Secciones">
+        {(["pedidos", "productos"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => {
+              setTab(t);
+              setEditing(null);
+            }}
+            className={`h-11 rounded-full text-sm font-semibold transition-colors ${tab === t ? "bg-brand-black text-brand-ivory" : "text-brand-black/70"}`}
+          >
+            {t === "pedidos" ? "Pedidos" : "Productos"}
+            {t === "pedidos" && pendientes ? (
+              <span className="ml-2 rounded-full bg-brand-gold px-2 py-0.5 text-xs text-brand-black">{pendientes}</span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+      {/* Pedidos se mantiene montado (oculto) para que el contador se actualice solo. */}
+      <div hidden={tab !== "pedidos"}>
+        <OrdersPanel sb={sb} onCount={setPendientes} />
+      </div>
+      {tab !== "productos" ? null : editing ? (
         <ProductForm
           sb={sb}
           initial={editing === "new" ? null : editing}
