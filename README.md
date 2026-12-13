@@ -212,3 +212,7 @@ Desde el 13-12-2026 **no hay envío a domicilio**: el cliente compra en línea y
 - /admin → Pedidos: cada pedido muestra su punto; "Lista para el repartidor" agrupa por punto los paquetes que hay que llevar a los negocios asociados; pasos: Preparando → Ya está en el punto / Listo para recoger → Ya lo recogió. "Avisar al cliente" manda la dirección y horario del punto.
 - Función `create-checkout` v6: valida el punto y calcula el costo en el servidor.
 - El componente `AddressFields` y `src/lib/zona.ts` quedan sin usar en el carrito (se conservan por si vuelve el envío a domicilio).
+
+## Calculadora de precio (/admin → Precios)
+
+Para productos en consignación de negocios asociados: con lo que se le paga al proveedor y la ganancia deseada, sugiere el precio de venta (terminado en 9) y desglosa IVA, ISR, comisión de Mercado Pago (3.49% + $4 + IVA, dinero al instante) y lo que queda. Considera si el proveedor factura (para acreditar IVA). Es una estimación; las tasas se pueden cambiar en "Impuestos y comisión".

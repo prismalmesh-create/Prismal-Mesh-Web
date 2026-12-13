@@ -11,6 +11,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/config";
 import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
 import OrdersPanel from "./OrdersPanel";
 import SalesPanel from "./SalesPanel";
+import PriceCalc from "./PriceCalc";
 
 const BUCKET = "product-images";
 
@@ -85,7 +86,7 @@ export default function AdminApp() {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [showPw, setShowPw] = useState(false);
   const [msg, setMsg] = useState("");
-  const [tab, setTab] = useState<"pedidos" | "ventas" | "productos">("pedidos");
+  const [tab, setTab] = useState<"pedidos" | "ventas" | "productos" | "precios">("pedidos");
   const [pendientes, setPendientes] = useState<number | null>(null);
 
   useEffect(() => {
@@ -185,8 +186,8 @@ export default function AdminApp() {
           {msg}
         </p>
       )}
-      <div className="mb-6 grid grid-cols-3 gap-1 rounded-full bg-brand-black/5 p-1" role="tablist" aria-label="Secciones">
-        {(["pedidos", "ventas", "productos"] as const).map((t) => (
+      <div className="mb-6 grid grid-cols-4 gap-1 rounded-full bg-brand-black/5 p-1" role="tablist" aria-label="Secciones">
+        {(["pedidos", "ventas", "productos", "precios"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -196,9 +197,9 @@ export default function AdminApp() {
               setTab(t);
               setEditing(null);
             }}
-            className={`h-11 rounded-full text-sm font-semibold transition-colors ${tab === t ? "bg-brand-black text-brand-ivory" : "text-brand-black/70"}`}
+            className={`h-11 rounded-full text-xs font-semibold sm:text-sm transition-colors ${tab === t ? "bg-brand-black text-brand-ivory" : "text-brand-black/70"}`}
           >
-            {t === "pedidos" ? "Pedidos" : t === "ventas" ? "Ventas" : "Productos"}
+            {t === "pedidos" ? "Pedidos" : t === "ventas" ? "Ventas" : t === "productos" ? "Productos" : "Precios"}
             {t === "pedidos" && pendientes ? (
               <span className="ml-2 rounded-full bg-brand-gold px-2 py-0.5 text-xs text-brand-black">{pendientes}</span>
             ) : null}
@@ -210,6 +211,7 @@ export default function AdminApp() {
         <OrdersPanel sb={sb} onCount={setPendientes} />
       </div>
       {tab === "ventas" && <SalesPanel sb={sb} />}
+      {tab === "precios" && <PriceCalc />}
       {tab !== "productos" ? null : editing ? (
         <ProductForm
           sb={sb}
