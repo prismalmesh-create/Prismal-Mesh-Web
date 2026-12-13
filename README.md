@@ -191,3 +191,7 @@ En el paso 2 del carrito el cliente elige **Envío a domicilio** o **Recoger en 
 
 - Zona y horario del mostrador: `PICKUP` en `src/lib/site.ts`. Por privacidad solo se publica la zona (San Nicolás Zoyapetlayoca, Tepeaca); la ubicación exacta se manda por WhatsApp.
 - En **/admin → Pedidos** esos pedidos llevan la etiqueta 🏪 Recoger, no entran en la ruta del repartidor y sus pasos son: Por preparar → Preparando → Listo para recoger → Ya lo recogió. "Avisar al cliente" manda el mensaje de "listo para recoger" (agrega la ubicación en WhatsApp).
+
+## Aviso de privacidad
+
+Página `/privacidad/` (enlazada en el pie de página y en el paso de pago). Es también la URL de política de privacidad para Google Play: `https://prismalmesh.com/privacidad/`. Los datos del responsable y la fecha están en `PRIVACY` (`src/lib/site.ts`). Basado en la LFPDPPP publicada en el DOF el 20-03-2025; conviene que lo revise un abogado o contador.

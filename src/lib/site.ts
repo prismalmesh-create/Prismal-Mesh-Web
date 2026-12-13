@@ -97,3 +97,12 @@ export const PICKUP = {
   ],
   nota: "Martes cerrado.",
 };
+
+// Datos del responsable para el aviso de privacidad (/privacidad).
+// La ley pide la identidad y el domicilio de quien es responsable de los datos:
+// si vendes como persona física, pon tu nombre completo, p. ej. "Manuel … (Prismal Mesh)".
+export const PRIVACY = {
+  responsable: "Prismal Mesh",
+  domicilio: "San Nicolás Zoyapetlayoca, Tepeaca, Puebla, C.P. 75215",
+  actualizado: "13 de diciembre de 2026",
+};

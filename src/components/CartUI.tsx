@@ -464,7 +464,13 @@ export function CartDrawer() {
                 </div>
               )}
               {step === "datos" && (
-                <p className="mt-2 text-center text-xs text-brand-gray">Pago seguro: tarjeta, transferencia o efectivo.</p>
+                <p className="mt-2 text-center text-xs text-brand-gray">
+                  Pago seguro: tarjeta, transferencia o efectivo. Al continuar aceptas nuestro{" "}
+                  <Link href="/privacidad/" onClick={() => setOpen(false)} className="underline underline-offset-2">
+                    aviso de privacidad
+                  </Link>
+                  .
+                </p>
               )}
               {status === "error" && (
                 <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>

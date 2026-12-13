@@ -19,6 +19,9 @@ export default function SiteFooter() {
             <li>
               <Link href="/contacto/#preguntas" className="inline-flex min-h-11 items-center hover:text-brand-goldLight">Preguntas frecuentes</Link>
             </li>
+            <li>
+              <Link href="/privacidad/" className="inline-flex min-h-11 items-center hover:text-brand-goldLight">Aviso de privacidad</Link>
+            </li>
           </ul>
         </nav>
         <div>
