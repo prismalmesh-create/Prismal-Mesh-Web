@@ -10,12 +10,14 @@ import { createClient, type Session, type SupabaseClient } from "@supabase/supab
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/config";
 import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
 import OrdersPanel from "./OrdersPanel";
+import { prepararFoto, revisarPortada, type Revision } from "./fotos";
 import SalesPanel from "./SalesPanel";
 import PriceCalc from "./PriceCalc";
+import AliadosPanel from "./AliadosPanel";
 
 const BUCKET = "product-images";
 
-type Row = {
+export type Row = {
   id: string;
   name: string;
   description: string;
@@ -25,20 +27,21 @@ type Row = {
   stock: number;
   active: boolean;
   sort_order: number;
+  supplier_id: string | null;
 };
 
 let client: SupabaseClient | null = null;
-function getClient(): SupabaseClient {
+export function getClient(): SupabaseClient {
   if (!client) client = createClient(SUPABASE_URL, SUPABASE_KEY);
   return client;
 }
 
-const field = "mt-1 w-full border border-brand-black/30 bg-white px-3 py-2 text-base";
-const btn = "rounded-sm px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50";
-const btnDark = `${btn} bg-brand-black text-brand-ivory hover:bg-brand-goldDark`;
-const btnLine = `${btn} border border-brand-black/30 hover:border-brand-black`;
+export const field = "mt-1 w-full border border-brand-black/30 bg-white px-3 py-2 text-base";
+export const btn = "rounded-sm px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50";
+export const btnDark = `${btn} bg-brand-black text-brand-ivory hover:bg-brand-goldDark`;
+export const btnLine = `${btn} border border-brand-black/30 hover:border-brand-black`;
 
-const slugify = (s: string) =>
+export const slugify = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -47,7 +50,7 @@ const slugify = (s: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
 
-const toRow = (r: Record<string, unknown>): Row => ({
+export const toRow = (r: Record<string, unknown>): Row => ({
   id: String(r.id),
   name: String(r.name),
   description: String(r.description ?? ""),
@@ -57,26 +60,10 @@ const toRow = (r: Record<string, unknown>): Row => ({
   stock: Number(r.stock),
   active: Boolean(r.active),
   sort_order: Number(r.sort_order),
+  supplier_id: r.supplier_id ? String(r.supplier_id) : null,
 });
 
-// Reduce la foto (máx. 1400 px, JPG) para que suba rápido y quepa en el límite de 5 MB.
-async function resizeImage(file: File, max = 1400): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * scale);
-  canvas.height = Math.round(bmp.height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("canvas");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/jpeg", 0.85)
-  );
-}
-
-const storagePath = (url: string) => url.split(`/object/public/${BUCKET}/`)[1];
+export const storagePath = (url: string) => url.split(`/object/public/${BUCKET}/`)[1];
 
 export default function AdminApp() {
   const sb = getClient();
@@ -86,7 +73,7 @@ export default function AdminApp() {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [showPw, setShowPw] = useState(false);
   const [msg, setMsg] = useState("");
-  const [tab, setTab] = useState<"pedidos" | "ventas" | "productos" | "precios">("pedidos");
+  const [tab, setTab] = useState<"pedidos" | "ventas" | "productos" | "aliados" | "precios">("pedidos");
   const [pendientes, setPendientes] = useState<number | null>(null);
 
   useEffect(() => {
@@ -186,8 +173,8 @@ export default function AdminApp() {
           {msg}
         </p>
       )}
-      <div className="mb-6 grid grid-cols-4 gap-1 rounded-full bg-brand-black/5 p-1" role="tablist" aria-label="Secciones">
-        {(["pedidos", "ventas", "productos", "precios"] as const).map((t) => (
+      <div className="no-scrollbar -mx-4 mb-6 flex gap-1 overflow-x-auto px-4" role="tablist" aria-label="Secciones">
+        {(["pedidos", "ventas", "productos", "aliados", "precios"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -197,9 +184,9 @@ export default function AdminApp() {
               setTab(t);
               setEditing(null);
             }}
-            className={`h-11 rounded-full text-xs font-semibold sm:text-sm transition-colors ${tab === t ? "bg-brand-black text-brand-ivory" : "text-brand-black/70"}`}
+            className={`h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors ${tab === t ? "bg-brand-black text-brand-ivory" : "bg-brand-black/5 text-brand-black/70"}`}
           >
-            {t === "pedidos" ? "Pedidos" : t === "ventas" ? "Ventas" : t === "productos" ? "Productos" : "Precios"}
+            {{ pedidos: "Pedidos", ventas: "Ventas", productos: "Productos", aliados: "Aliados", precios: "Precios" }[t]}
             {t === "pedidos" && pendientes ? (
               <span className="ml-2 rounded-full bg-brand-gold px-2 py-0.5 text-xs text-brand-black">{pendientes}</span>
             ) : null}
@@ -212,6 +199,7 @@ export default function AdminApp() {
       </div>
       {tab === "ventas" && <SalesPanel sb={sb} />}
       {tab === "precios" && <PriceCalc />}
+      {tab === "aliados" && <AliadosPanel sb={sb} />}
       {tab !== "productos" ? null : editing ? (
         <ProductForm
           sb={sb}
@@ -261,7 +249,15 @@ export default function AdminApp() {
   );
 }
 
-function Login({ sb }: { sb: SupabaseClient }) {
+export function Login({
+  sb,
+  titulo = "Administración",
+  texto = "Inicia sesión para administrar los productos de la tienda.",
+}: {
+  sb: SupabaseClient;
+  titulo?: string;
+  texto?: string;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -281,8 +277,8 @@ function Login({ sb }: { sb: SupabaseClient }) {
 
   return (
     <form onSubmit={submit} className="mx-auto mt-10 max-w-sm space-y-4">
-      <h1 className="font-display text-2xl">Administración</h1>
-      <p className="text-sm text-brand-gray">Inicia sesión para administrar los productos de la tienda.</p>
+      <h1 className="font-display text-2xl">{titulo}</h1>
+      <p className="text-sm text-brand-gray">{texto}</p>
       <label className="block text-sm">
         <span className="text-brand-gray">Correo electrónico</span>
         <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
@@ -303,7 +299,7 @@ function Login({ sb }: { sb: SupabaseClient }) {
   );
 }
 
-function PasswordForm({ sb, onDone }: { sb: SupabaseClient; onDone: () => void }) {
+export function PasswordForm({ sb, onDone }: { sb: SupabaseClient; onDone: () => void }) {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
@@ -433,6 +429,7 @@ function ProductRow({
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{row.name}</p>
           <p className="text-sm text-brand-gray">
+            {row.supplier_id && <span className="mr-1 rounded bg-brand-gold/25 px-1.5 py-0.5 text-xs font-semibold">Aliado</span>}
             {CATEGORY_LABEL[row.category as Category] ?? row.category} · {formatMXN(row.price)}
             {!row.active && " · Oculto"}
             {row.stock === 0 && " · Agotado"}
@@ -471,18 +468,22 @@ function ProductRow({
   );
 }
 
-function ProductForm({
+export function ProductForm({
   sb,
   initial,
   nextOrder,
   onClose,
   onSaved,
+  supplierId = null,
+  comision,
 }: {
   sb: SupabaseClient;
   initial: Row | null;
   nextOrder: number;
   onClose: () => void;
   onSaved: () => void;
+  supplierId?: string | null; // modo aliado: sus fotos van a sup/<id>/ y el producto queda a su nombre
+  comision?: number; // % que se queda Prismal Mesh (solo para mostrarle al aliado cuánto recibe)
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -494,6 +495,19 @@ function ProductForm({
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [blanquear, setBlanquear] = useState(true);
+  const [revisiones, setRevisiones] = useState<Record<string, Revision | "revisando" | "error">>({});
+  const portada = images[0];
+  const revPortada = portada ? revisiones[portada] : undefined;
+
+  // Revisa la portada cada vez que cambia (nueva foto o "Hacer principal").
+  useEffect(() => {
+    if (!portada || revisiones[portada]) return;
+    setRevisiones((r) => ({ ...r, [portada]: "revisando" }));
+    revisarPortada(portada)
+      .then((rev) => setRevisiones((r) => ({ ...r, [portada]: rev })))
+      .catch(() => setRevisiones((r) => ({ ...r, [portada]: "error" })));
+  }, [portada, revisiones]);
 
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
@@ -504,11 +518,12 @@ function ProductForm({
       for (const file of Array.from(files)) {
         let blob: Blob;
         try {
-          blob = await resizeImage(file);
+          blob = await prepararFoto(file, { blanquear });
         } catch {
           throw new Error("No se pudo leer una de las imágenes. Usa fotos JPG, PNG o WebP.");
         }
-        const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const nombre = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const path = supplierId ? `sup/${supplierId}/${nombre}` : nombre;
         const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
         if (error) throw new Error("No se pudo subir la foto. Inténtalo de nuevo.");
         urls.push(sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
@@ -538,6 +553,10 @@ function ProductForm({
     if (!name.trim()) return setError("Escribe el nombre del producto.");
     if (!price.trim() || !Number.isFinite(p) || p < 0) return setError("El precio debe ser un número desde 0.");
     if (!Number.isInteger(s) || s < 0) return setError("El stock debe ser un número entero desde 0.");
+    if (supplierId && images.length === 0) return setError("Agrega al menos una foto del producto.");
+    if (portada && revPortada === "revisando") return setError("Espera un momento: estamos revisando la foto de portada.");
+    if (portada && typeof revPortada === "object" && !revPortada.ok)
+      return setError("La foto de portada debe tener fondo blanco puro. Cámbiala o pon otra foto como principal.");
 
     const payload = { name: name.trim(), description: description.trim(), category, price: p, stock: s, active, images };
     setBusy(true);
@@ -552,12 +571,15 @@ function ProductForm({
       const gone = initial.images.filter((u) => !images.includes(u)).map(storagePath).filter(Boolean);
       if (gone.length) await sb.storage.from(BUCKET).remove(gone);
     } else {
-      const id = slugify(name);
+      const base = slugify(name);
+      const id = supplierId && base ? `${base.slice(0, 52)}-${Math.random().toString(36).slice(2, 6)}` : base;
       if (!id) {
         setBusy(false);
         return setError("El nombre debe tener letras o números.");
       }
-      const { error } = await sb.from("products").insert({ id, ...payload, sort_order: nextOrder });
+      const { error } = await sb
+        .from("products")
+        .insert({ id, ...payload, sort_order: nextOrder, ...(supplierId ? { supplier_id: supplierId } : {}) });
       if (error) {
         console.error(error);
         setBusy(false);
@@ -602,6 +624,12 @@ function ProductForm({
           <span className="text-brand-gray">Precio (MXN)</span>
           <input required type="number" inputMode="decimal" min="0" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} className={field} />
         </label>
+        {supplierId && comision !== undefined && Number(price) > 0 && (
+          <p className="col-span-2 -mt-1 rounded bg-brand-gold/15 p-2 text-sm">
+            El cliente paga <strong>{formatMXN(Number(price))}</strong>. Prismal Mesh se queda con {comision}% y{" "}
+            <strong>tú recibes {formatMXN(Number(price) * (1 - comision / 100))}</strong> por pieza vendida.
+          </p>
+        )}
         <label className="block text-sm">
           <span className="text-brand-gray">Stock (piezas)</span>
           <input required type="number" inputMode="numeric" min="0" step="1" value={stock} onChange={(e) => setStock(e.target.value)} className={field} />
@@ -613,7 +641,7 @@ function ProductForm({
       </label>
 
       <div>
-        <p className="text-sm text-brand-gray">Fotos (la primera es la principal)</p>
+        <p className="text-sm text-brand-gray">Fotos (la primera es la portada)</p>
         {images.length > 0 && (
           <ul className="mt-2 grid grid-cols-3 gap-2">
             {images.map((u, i) => (
@@ -622,9 +650,9 @@ function ProductForm({
                 <img src={u} alt="" className="aspect-square w-full object-cover" />
                 <div className="mt-1 flex flex-col gap-1 text-xs">
                   {i === 0 ? (
-                    <span className="text-center font-medium text-brand-goldDark">Principal</span>
+                    <span className="text-center font-medium text-brand-goldDark">Portada</span>
                   ) : (
-                    <button type="button" className="underline" onClick={() => makeMain(i)}>Hacer principal</button>
+                    <button type="button" className="underline" onClick={() => makeMain(i)}>Hacer portada</button>
                   )}
                   <button type="button" className="text-red-700 underline" onClick={() => removePhoto(i)}>Quitar</button>
                 </div>
@@ -632,6 +660,14 @@ function ProductForm({
             ))}
           </ul>
         )}
+        {portada && <RevisionPortada rev={revPortada} />}
+        <label className="mt-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={blanquear} onChange={(e) => setBlanquear(e.target.checked)} className="h-5 w-5" />
+          Blanquear fondo automáticamente al subir
+        </label>
+        <p className="mt-1 text-xs text-brand-gray">
+          Portada: el producto solo, sobre blanco puro y sin sombras. Las demás fotos pueden mostrarlo en uso.
+        </p>
         <label className={`${btnLine} mt-2 inline-block cursor-pointer ${uploading ? "opacity-50" : ""}`}>
           {uploading ? "Subiendo…" : "+ Agregar fotos"}
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={uploading} className="hidden" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
@@ -643,5 +679,27 @@ function ProductForm({
         {busy ? "Guardando…" : initial ? "Guardar cambios" : "Crear producto"}
       </button>
     </form>
+  );
+}
+
+function RevisionPortada({ rev }: { rev: Revision | "revisando" | "error" | undefined }) {
+  if (!rev || rev === "revisando") return <p className="mt-2 text-sm text-brand-gray">Revisando la foto de portada…</p>;
+  if (rev === "error") return <p className="mt-2 text-sm text-brand-gray">No se pudo revisar la portada automáticamente; revísala a ojo.</p>;
+  return (
+    <div className={`mt-2 rounded-lg p-3 text-sm ${rev.ok && rev.avisos.length === 0 ? "bg-green-50 text-green-900" : rev.ok ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-800"}`}>
+      <p className="font-semibold">
+        {rev.ok && rev.avisos.length === 0 ? "✅ Portada lista" : rev.ok ? "⚠️ Portada aceptada con avisos" : "❌ La portada no cumple: fondo no blanco"}
+      </p>
+      <p className="mt-0.5 text-xs opacity-80">
+        Fondo blanco: {rev.fondo}% · Sombras: {rev.sombra}% · El producto ocupa: {rev.ocupa}%
+      </p>
+      {rev.avisos.length > 0 && (
+        <ul className="mt-1 list-disc pl-5">
+          {rev.avisos.map((a) => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

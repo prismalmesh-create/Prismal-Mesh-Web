@@ -216,3 +216,20 @@ Desde el 13-12-2026 **no hay envío a domicilio**: el cliente compra en línea y
 ## Calculadora de precio (/admin → Precios)
 
 Para productos en consignación de negocios asociados: con lo que se le paga al proveedor y la ganancia deseada, sugiere el precio de venta (terminado en 9) y desglosa IVA, ISR, comisión de Mercado Pago (3.19% + $4 + IVA, dinero en 7 días; el plazo se configura en la cuenta de Mercado Pago) y lo que queda. Considera si el proveedor factura (para acreditar IVA). Es una estimación; las tasas se pueden cambiar en "Impuestos y comisión".
+
+## Aliados (consignación) — /proveedor
+
+Negocios aliados publican sus productos desde **prismalmesh.com/proveedor** (celular, computadora o la app Android). Prismal Mesh cobra la venta y les paga el precio menos su comisión (consignación: el aliado no necesita facturar).
+
+- **Alta**: /admin → Aliados → "Nuevo aliado" (nombre, correo, punto que atiende, comisión; 30% por defecto). Crea su acceso con la función `crear-aliado` y muestra una contraseña temporal una sola vez.
+- **El aliado**: sube y edita sus productos (se publican al instante; él pone el precio final y ve cuánto recibe por pieza), ve sus piezas vendidas (sin datos de clientes, función `mis_ventas`) y los pagos recibidos.
+- **Tú**: en Aliados ves vendido, tu comisión, su parte, lo pagado y lo que le debes; registras pagos y cambias comisión o desactivas.
+- Cada pedido guarda `supplier_id` por producto vendido (`create-checkout` v7).
+- Seguridad (migración `0006_suppliers.sql`): un aliado solo ve/edita sus productos, sus fotos van en `sup/<id>/`, no puede cambiar el orden de la tienda ni ver pedidos ni otros aliados.
+
+## Filtro de foto de portada
+
+Al subir fotos (admin y aliados) la primera foto (portada) se revisa en el navegador (`src/components/admin/fotos.ts`):
+- **Obligatorio**: fondo blanco puro (≥97% del borde en blanco). Si no cumple, no deja guardar.
+- **Avisos**: sombras grises, producto muy pequeño o tocando los bordes.
+- **"Blanquear fondo automáticamente"** (activado por defecto): convierte en blanco puro el fondo casi blanco de fotos de celular sin tocar los colores del producto.

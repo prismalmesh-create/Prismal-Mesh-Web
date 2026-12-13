@@ -104,18 +104,19 @@ Deno.serve(async (req) => {
 
   // Precio, nombre y stock salen de la base de datos (solo productos activos).
   const prodRes = await sb(
-    `products?id=in.(${[...wanted.keys()].join(",")})&active=eq.true&select=id,name,price,stock`,
+    `products?id=in.(${[...wanted.keys()].join(",")})&active=eq.true&select=id,name,price,stock,supplier_id`,
   );
   const prodRows = await prodRes.json();
   if (!prodRes.ok || !Array.isArray(prodRows)) {
     console.error("No se pudo leer el catálogo", JSON.stringify(prodRows));
     return json({ error: "No se pudo consultar el catálogo" }, 502, origin);
   }
-  const catalog = new Map<string, { id: string; name: string; price: number | string; stock: number }>(
+  const catalog = new Map<string, { id: string; name: string; price: number | string; stock: number; supplier_id: string | null }>(
     prodRows.map((p: any) => [p.id, p]),
   );
 
-  const lines: { id: string; name: string; qty: number; price: number }[] = [];
+  // supplier_id: aliado dueño del producto (consignación); null = producto de Prismal Mesh.
+  const lines: { id: string; name: string; qty: number; price: number; supplier_id: string | null }[] = [];
   for (const [id, qty] of wanted) {
     const product = catalog.get(id);
     if (!product) {
@@ -132,7 +133,7 @@ Deno.serve(async (req) => {
         origin,
       );
     }
-    lines.push({ id, name: product.name, qty, price: Number(product.price) });
+    lines.push({ id, name: product.name, qty, price: Number(product.price), supplier_id: product.supplier_id ?? null });
   }
   const subtotal = Math.round(lines.reduce((n, l) => n + l.qty * l.price, 0) * 100) / 100;
   // El envío no se guarda en "items" (el descuento de stock solo espera productos);
