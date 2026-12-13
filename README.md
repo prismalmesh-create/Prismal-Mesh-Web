@@ -184,3 +184,10 @@ Arriba: **Ruta del día por WhatsApp** / **Copiar ruta** junta todos los pedidos
 Filtros: Por entregar · Problemas (pago por revisar o no entregados) · Entregados · Sin pagar (el cliente abrió el pago y no lo terminó: **no entregar**) · Todos. La lista se actualiza sola cada minuto.
 
 **Seguridad** (migración `supabase/migrations/0005_orders_delivery.sql`): solo los administradores pueden ver pedidos, y desde el panel solo se pueden cambiar `delivery_status`, `delivery_notes` y `delivered_at`. El estado del pago, el total, los productos y los datos del cliente solo los escriben las funciones del servidor.
+
+## Recoger en mostrador
+
+En el paso 2 del carrito el cliente elige **Envío a domicilio** o **Recoger en mostrador (gratis)**. Si recoge, solo pide nombre, correo y teléfono; no se cobra envío (lo valida también la función `create-checkout`, v5).
+
+- Zona y horario del mostrador: `PICKUP` en `src/lib/site.ts`. Por privacidad solo se publica la zona (San Nicolás Zoyapetlayoca, Tepeaca); la ubicación exacta se manda por WhatsApp.
+- En **/admin → Pedidos** esos pedidos llevan la etiqueta 🏪 Recoger, no entran en la ruta del repartidor y sus pasos son: Por preparar → Preparando → Listo para recoger → Ya lo recogió. "Avisar al cliente" manda el mensaje de "listo para recoger" (agrega la ubicación en WhatsApp).

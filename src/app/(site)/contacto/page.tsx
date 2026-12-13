@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { CONTACT_EMAIL, faqs } from "@/lib/site";
+import { CONTACT_EMAIL, PICKUP, faqs } from "@/lib/site";
 import { ZONA_TEXTO } from "@/lib/zona";
 import { FREE_SHIPPING_FROM, SHIPPING_FEE } from "@/lib/products";
-import { IconMail, IconShield, IconTruck } from "@/components/Icons";
+import { IconMail, IconShield, IconStore, IconTruck } from "@/components/Icons";
 import Faq from "@/components/Faq";
 
 export const metadata = {
@@ -13,6 +13,11 @@ export const metadata = {
 const cards = [
   { Icon: IconMail, title: "Escríbenos", text: "Te contesta una persona, no un robot.", href: `mailto:${CONTACT_EMAIL}`, cta: CONTACT_EMAIL },
   { Icon: IconTruck, title: "Entregas", text: `En ${ZONA_TEXTO}, Puebla. Gratis desde $${FREE_SHIPPING_FROM}; si no, $${SHIPPING_FEE}.` },
+  {
+    Icon: IconStore,
+    title: "Recoge gratis",
+    text: `Mostrador en ${PICKUP.zona}. ${PICKUP.horario.map((h) => `${h.dias}: ${h.horas}`).join(". ")}. ${PICKUP.nota}`,
+  },
   { Icon: IconShield, title: "Pago seguro", text: "Con Mercado Pago: tarjeta, transferencia o efectivo." },
 ];
 
@@ -26,7 +31,7 @@ export default function Contacto() {
             ¿Tienes una duda sobre un producto o un pedido? Escríbenos. También aquí abajo están las preguntas más comunes.
           </p>
 
-          <ul className="mt-10 grid gap-4 md:grid-cols-3">
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2">
             {cards.map(({ Icon, title, text, href, cta }) => (
               <li key={title} className="flex flex-col rounded-2xl border border-brand-black/10 bg-white p-6 shadow-sm">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-gold/20 text-brand-goldDark">

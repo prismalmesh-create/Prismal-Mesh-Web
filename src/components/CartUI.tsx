@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
 import { FREE_SHIPPING_FROM, MAX_QTY, formatMXN, shippingFor } from "@/lib/products";
 import { ESTADO } from "@/lib/zona";
+import { PICKUP } from "@/lib/site";
 import AddressFields from "./AddressFields";
 import { IconCart, IconCheck, IconClose, IconMinus, IconPlus, IconTrash } from "./Icons";
 
@@ -20,9 +21,10 @@ type Customer = {
   city: string;
   state: string;
   notes: string;
+  delivery: "domicilio" | "recoger";
 };
 
-const EMPTY: Customer = { name: "", email: "", phone: "", street: "", neighborhood: "", zip: "", city: "", state: ESTADO, notes: "" };
+const EMPTY: Customer = { name: "", email: "", phone: "", street: "", neighborhood: "", zip: "", city: "", state: ESTADO, notes: "", delivery: "domicilio" };
 
 type FieldDef = {
   key: keyof Customer;
@@ -132,6 +134,7 @@ function FreeShippingBar({ total }: { total: number }) {
         ) : (
           <>
             Agrega <strong>{formatMXN(FREE_SHIPPING_FROM - total)}</strong> más y tu envío es <strong>gratis</strong>.
+            <span className="mt-0.5 block text-xs text-brand-gray">O recoge gratis en nuestro mostrador de {PICKUP.zona}.</span>
           </>
         )}
       </p>
@@ -226,7 +229,8 @@ export function CartDrawer() {
     window.location.href = data.url;
   }
 
-  const envio = shippingFor(total);
+  const pickup = customer.delivery === "recoger";
+  const envio = pickup ? 0 : shippingFor(total);
 
   const renderField = (f: FieldDef) => (
     <label key={f.key} className="col-span-2 block text-sm">
@@ -352,9 +356,62 @@ export function CartDrawer() {
                 CHECKOUT_URL && (
                   <fieldset className="grid grid-cols-2 gap-x-3 gap-y-4 pb-6 pt-4">
                     <legend className="sr-only">Datos de contacto y envío</legend>
-                    {TOP.map(renderField)}
-                    <AddressFields value={customer} onChange={(patch) => setCustomer((c) => ({ ...c, ...patch }))} />
-                    {BOTTOM.map(renderField)}
+                    <div className="col-span-2" role="radiogroup" aria-label="¿Cómo quieres recibir tu pedido?">
+                      <p className="text-sm font-medium text-brand-black/80">¿Cómo quieres recibir tu pedido?</p>
+                      <div className="mt-2 grid gap-2">
+                        {(
+                          [
+                            {
+                              id: "domicilio",
+                              title: "Envío a domicilio",
+                              sub: shippingFor(total) === 0 ? "Gratis en tu compra" : `${formatMXN(shippingFor(total))} · gratis desde ${formatMXN(FREE_SHIPPING_FROM)}`,
+                            },
+                            { id: "recoger", title: "Recoger en mostrador", sub: `Gratis · ${PICKUP.zona}` },
+                          ] as const
+                        ).map((o) => {
+                          const on = customer.delivery === o.id;
+                          return (
+                            <button
+                              key={o.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              onClick={() => setCustomer((c) => ({ ...c, delivery: o.id }))}
+                              className={`flex min-h-14 items-center gap-3 rounded-xl border px-4 py-2 text-left transition-colors ${
+                                on ? "border-brand-goldDark bg-brand-gold/15" : "border-brand-black/20 bg-white"
+                              }`}
+                            >
+                              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-brand-goldDark" : "border-brand-black/30"}`}>
+                                {on && <span className="h-2.5 w-2.5 rounded-full bg-brand-goldDark" />}
+                              </span>
+                              <span>
+                                <span className="block font-medium">{o.title}</span>
+                                <span className="block text-xs text-brand-gray">{o.sub}</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {pickup && (
+                      <div className="col-span-2 rounded-xl bg-brand-black/5 p-3 text-sm">
+                        <p className="font-medium">Horario del mostrador</p>
+                        <ul className="mt-1 text-brand-gray">
+                          {PICKUP.horario.map((h) => (
+                            <li key={h.dias}>{h.dias}: {h.horas}</li>
+                          ))}
+                          {PICKUP.nota && <li>{PICKUP.nota}</li>}
+                        </ul>
+                        <p className="mt-2 text-xs text-brand-gray">Te avisamos por WhatsApp cuando esté listo y te mandamos la ubicación exacta.</p>
+                      </div>
+                    )}
+                    {TOP.filter((f) => !(pickup && f.key === "street")).map(renderField)}
+                    {!pickup && (
+                      <>
+                        <AddressFields value={customer} onChange={(patch) => setCustomer((c) => ({ ...c, ...patch }))} />
+                        {BOTTOM.map(renderField)}
+                      </>
+                    )}
                   </fieldset>
                 )
               )}
@@ -367,7 +424,7 @@ export function CartDrawer() {
                   <span>{formatMXN(total)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Envío</span>
+                  <span>{pickup ? "Recoger en mostrador" : "Envío"}</span>
                   <span className={envio === 0 ? "font-semibold text-green-800" : ""}>{envio === 0 ? "Gratis" : formatMXN(envio)}</span>
                 </div>
               </div>

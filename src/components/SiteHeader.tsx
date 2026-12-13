@@ -52,7 +52,8 @@ export default function SiteHeader() {
       {/* Aviso: lo más importante para decidir comprar, siempre visible. */}
       <p className="bg-brand-gold px-4 py-1.5 text-center text-xs font-semibold text-brand-black sm:text-sm">
         🚚 Envío gratis desde ${FREE_SHIPPING_FROM}
-        <span className="hidden sm:inline"> · Entregas en {ZONA_TEXTO}</span>
+        <span className="hidden sm:inline"> · o recoge gratis en San Nicolás</span>
+        <span className="hidden xl:inline"> · Entregas en {ZONA_TEXTO}</span>
         <span className="hidden lg:inline"> · Paga con tarjeta, transferencia o efectivo</span>
       </p>
 

@@ -10,7 +10,8 @@ import ProductGrid from "@/components/ProductGrid";
 import { parseDescripcion } from "@/lib/descripcion";
 import { ZONA_TEXTO } from "@/lib/zona";
 import { CATEGORY_LABEL, FREE_SHIPPING_FROM, formatMXN, type Category } from "@/lib/products";
-import { IconBack, IconPlus, IconShield, IconTruck } from "@/components/Icons";
+import { IconBack, IconPlus, IconShield, IconStore, IconTruck } from "@/components/Icons";
+import { PICKUP } from "@/lib/site";
 
 function Detail() {
   const id = useSearchParams().get("id");
@@ -111,6 +112,10 @@ function Detail() {
           <li className="flex items-start gap-3">
             <IconTruck className="h-6 w-6 shrink-0 text-brand-gold" />
             <span>Entrega en {ZONA_TEXTO}, Puebla. <strong className="text-brand-goldLight">Envío gratis desde {formatMXN(FREE_SHIPPING_FROM)}</strong>.</span>
+          </li>
+          <li className="flex items-start gap-3">
+            <IconStore className="h-6 w-6 shrink-0 text-brand-gold" />
+            <span>O <strong className="text-brand-goldLight">recógelo gratis</strong> en nuestro mostrador de {PICKUP.zona}.</span>
           </li>
           <li className="flex items-start gap-3">
             <IconShield className="h-6 w-6 shrink-0 text-brand-gold" />

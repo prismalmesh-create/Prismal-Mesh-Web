@@ -39,9 +39,15 @@ const json = (body: unknown, status: number, origin: string) =>
     headers: { ...cors(origin), "Content-Type": "application/json" },
   });
 
+// "domicilio": entrega con repartidor (dirección obligatoria y dentro de la zona).
+// "recoger": el cliente recoge gratis en el mostrador de San Nicolás Zoyapetlayoca (sin dirección).
+type Delivery = "domicilio" | "recoger";
+
 function cleanCustomer(raw: any) {
   const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const delivery: Delivery = raw?.delivery === "recoger" ? "recoger" : "domicilio";
   const c = {
+    delivery,
     name: s(raw?.name, 100),
     email: s(raw?.email, 120),
     phone: s(raw?.phone, 20).replace(/\D/g, ""),
@@ -52,11 +58,14 @@ function cleanCustomer(raw: any) {
     state: s(raw?.state, 60),
     notes: s(raw?.notes, 300),
   };
-  const ok =
-    c.name && c.street && c.neighborhood && c.city && c.state &&
-    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email) &&
-    /^\d{10}$/.test(c.phone) &&
-    /^\d{5}$/.test(c.zip);
+  const contacto = c.name && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email) && /^\d{10}$/.test(c.phone);
+  if (delivery === "recoger") {
+    // Sin dirección: se guarda solo lo necesario para avisarle.
+    return contacto
+      ? { ...c, street: "", neighborhood: "", zip: "", city: "", state: "", notes: "" }
+      : null;
+  }
+  const ok = contacto && c.street && c.neighborhood && c.city && c.state && /^\d{5}$/.test(c.zip);
   return ok ? c : null;
 }
 
@@ -93,7 +102,7 @@ Deno.serve(async (req) => {
   }
   const customer = cleanCustomer(body?.customer);
   if (!customer) return json({ error: "Revisa tus datos de contacto y envío" }, 400, origin);
-  if (!enZona(customer.state, customer.city)) {
+  if (customer.delivery === "domicilio" && !enZona(customer.state, customer.city)) {
     return json({ error: `Por ahora solo entregamos en ${ZONA.join(", ")}, ${ESTADO}.` }, 400, origin);
   }
 
@@ -146,7 +155,7 @@ Deno.serve(async (req) => {
   const subtotal = Math.round(lines.reduce((n, l) => n + l.qty * l.price, 0) * 100) / 100;
   // El envío no se guarda en "items" (el descuento de stock solo espera productos);
   // el total del pedido sí lo incluye, y coincide con lo que cobra Mercado Pago.
-  const envio = subtotal < FREE_SHIPPING_FROM ? SHIPPING_FEE : 0;
+  const envio = customer.delivery === "recoger" || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
   const total = subtotal + envio;
 
   // 1) Guardar el pedido

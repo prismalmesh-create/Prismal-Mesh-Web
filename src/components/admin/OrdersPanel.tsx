@@ -21,6 +21,7 @@ type Customer = {
   city: string;
   state: string;
   notes?: string;
+  delivery?: "domicilio" | "recoger";
 };
 export type Order = {
   id: string;
@@ -88,6 +89,9 @@ const enFiltro = (o: Order, f: Filtro) => {
 };
 
 export const folio = (id: string) => id.slice(0, 6).toUpperCase();
+const esRecoger = (o: Order) => o.customer.delivery === "recoger";
+// En pedidos para recoger, "en_camino" significa "listo para recoger".
+const etiqueta = (o: Order, d: Delivery) => (esRecoger(o) && d === "en_camino" ? "Listo para recoger" : ENTREGA[d].label);
 const fecha = (iso: string) =>
   new Date(iso).toLocaleString("es-MX", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const subtotal = (o: Order) => o.items.reduce((n, i) => n + i.qty * Number(i.price), 0);
@@ -120,6 +124,12 @@ function textoRepartidor(o: Order) {
 
 const textoCliente = (o: Order, d: Delivery) => {
   const nombre = o.customer.name.split(" ")[0];
+  if (esRecoger(o)) {
+    if (d === "en_camino" || d === "no_entregado")
+      return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya está listo para recoger en nuestro mostrador de San Nicolás Zoyapetlayoca. Te comparto la ubicación: `;
+    if (d === "entregado") return `Hola ${nombre}, gracias por recoger tu pedido #${folio(o.id)} de Prismal Mesh. ¡Que lo disfrutes!`;
+    return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Recibimos tu pedido #${folio(o.id)} para recoger en mostrador. Te avisamos por aquí cuando esté listo.`;
+  }
   if (d === "en_camino")
     return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya va en camino a tu domicilio. ¡Gracias por tu compra!`;
   if (d === "entregado")
@@ -208,6 +218,7 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
   }, [load]);
 
   const porEntregar = useMemo(() => (orders ?? []).filter((o) => enFiltro(o, "por_entregar")), [orders]);
+  const ruta = useMemo(() => porEntregar.filter((o) => !esRecoger(o)), [porEntregar]);
   useEffect(() => onCount?.(porEntregar.length), [porEntregar.length, onCount]);
 
   const cuenta = (f: Filtro) => (orders ?? []).filter((o) => enFiltro(o, f)).length;
@@ -252,15 +263,15 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
           <button type="button" className={btnLine} onClick={() => void load()}>
             ↻ Actualizar
           </button>
-          {porEntregar.length > 0 && (
+          {ruta.length > 0 && (
             <>
-              <a className={btnWa} href={wa(null, textoRuta(porEntregar))} target="_blank" rel="noreferrer">
+              <a className={btnWa} href={wa(null, textoRuta(ruta))} target="_blank" rel="noreferrer">
                 Ruta del día por WhatsApp
               </a>
               <button
                 type="button"
                 className={btnLine}
-                onClick={async () => flash((await copiar(textoRuta(porEntregar))) ? "Ruta copiada" : "No se pudo copiar")}
+                onClick={async () => flash((await copiar(textoRuta(ruta))) ? "Ruta copiada" : "No se pudo copiar")}
               >
                 Copiar ruta
               </button>
@@ -349,8 +360,17 @@ function OrderCard({
   const [notes, setNotes] = useState(o.delivery_notes ?? "");
   const c = o.customer;
   const pago = PAGO[o.status] ?? { label: o.status, cls: "bg-brand-black/10" };
-  const ent = ENTREGA[o.delivery_status];
-  const next = o.status === "paid" ? NEXT[o.delivery_status] : undefined;
+  const ent = { ...ENTREGA[o.delivery_status], label: etiqueta(o, o.delivery_status) };
+  const recoger = esRecoger(o);
+  const nextBase = o.status === "paid" ? NEXT[o.delivery_status] : undefined;
+  const next =
+    nextBase && recoger
+      ? {
+          ...nextBase,
+          label:
+            nextBase.to === "en_camino" ? "Listo para recoger" : nextBase.to === "entregado" ? "Ya lo recogió" : nextBase.label,
+        }
+      : nextBase;
   const env = envio(o);
 
   return (
@@ -361,11 +381,12 @@ function OrderCard({
             #{folio(o.id)} · {c.name}
           </p>
           <p className="mt-0.5 text-sm text-brand-gray">
-            {fecha(o.created_at)} · {c.city}
+            {fecha(o.created_at)} · {esRecoger(o) ? "Recoge en mostrador" : c.city}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${pago.cls}`}>{pago.label}</span>
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${ent.cls}`}>{ent.label}</span>
+            {recoger && <span className="rounded-full bg-brand-gold/30 px-2.5 py-0.5 text-xs font-semibold">🏪 Recoger</span>}
           </div>
         </div>
         <div className="shrink-0 text-right">
@@ -388,6 +409,21 @@ function OrderCard({
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
+            {recoger ? (
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">Recoge en mostrador</h3>
+                <p className="mt-1 font-medium">{c.name}</p>
+                <p className="text-sm text-brand-gray">Mándale la ubicación exacta por WhatsApp cuando esté listo.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a className={btnLine} href={`tel:${c.phone}`}>
+                    📞 {c.phone}
+                  </a>
+                  <a className={btnLine} href={`mailto:${c.email}`}>
+                    ✉️ Correo
+                  </a>
+                </div>
+              </div>
+            ) : (
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">Entregar a</h3>
               <p className="mt-1 font-medium">{c.name}</p>
@@ -411,6 +447,7 @@ function OrderCard({
                 </a>
               </div>
             </div>
+            )}
 
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">Productos</h3>
@@ -424,7 +461,7 @@ function OrderCard({
                   </li>
                 ))}
                 <li className="flex justify-between py-1.5 text-brand-gray">
-                  <span>Envío</span>
+                  <span>{recoger ? "Recoger en mostrador" : "Envío"}</span>
                   <span>{env === 0 ? "Gratis" : formatMXN(env)}</span>
                 </li>
                 <li className="flex justify-between py-1.5 font-semibold">
@@ -458,7 +495,7 @@ function OrderCard({
                   >
                     {(Object.keys(ENTREGA) as Delivery[]).map((d) => (
                       <option key={d} value={d}>
-                        {ENTREGA[d].label}
+                        {etiqueta(o, d)}
                       </option>
                     ))}
                   </select>
@@ -471,9 +508,11 @@ function OrderCard({
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">Avisos por WhatsApp</h3>
             <div className="mt-2 flex flex-wrap gap-2">
-              <a className={btnWa} href={wa(null, textoRepartidor(o))} target="_blank" rel="noreferrer">
-                Mandar al repartidor
-              </a>
+              {!recoger && (
+                <a className={btnWa} href={wa(null, textoRepartidor(o))} target="_blank" rel="noreferrer">
+                  Mandar al repartidor
+                </a>
+              )}
               <a className={btnWa} href={wa(c.phone, textoCliente(o, o.delivery_status))} target="_blank" rel="noreferrer">
                 Avisar al cliente
               </a>
@@ -482,7 +521,7 @@ function OrderCard({
               </button>
             </div>
             <p className="mt-1 text-xs text-brand-gray">
-              “Avisar al cliente” abre WhatsApp con un mensaje según el estado actual ({ENTREGA[o.delivery_status].label.toLowerCase()}); puedes editarlo antes de enviar.
+              “Avisar al cliente” abre WhatsApp con un mensaje según el estado actual ({etiqueta(o, o.delivery_status).toLowerCase()}); puedes editarlo antes de enviar.
             </p>
           </div>
 

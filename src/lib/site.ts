@@ -69,6 +69,10 @@ export const faqs = [
     a: "Entregamos en Tepeaca, Tecamachalco y Acatzingo, Puebla. El envío es gratis en compras desde $199; en compras menores cuesta $80.",
   },
   {
+    q: "¿Puedo recoger mi pedido sin pagar envío?",
+    a: "Sí. Al pagar elige “Recoger en mostrador” y no pagas envío. Estamos en San Nicolás Zoyapetlayoca, Tepeaca; te mandamos la ubicación exacta por WhatsApp cuando tu pedido esté listo.",
+  },
+  {
     q: "¿Cómo sé que recibieron mi pedido?",
     a: "Al terminar el pago te llega la confirmación al correo que escribiste. Con tu teléfono te avisamos cuando vayamos en camino.",
   },
@@ -81,3 +85,15 @@ export const faqs = [
     a: "Escríbenos a prismalmesh@gmail.com y te contesta una persona.",
   },
 ];
+
+// Mostrador para recoger pedidos (gratis). Se muestra en el carrito, Contacto y producto.
+// Por privacidad solo se publica la zona; la dirección exacta se manda al cliente por WhatsApp.
+export const PICKUP = {
+  zona: "San Nicolás Zoyapetlayoca, Tepeaca",
+  horario: [
+    { dias: "Lunes, jueves y viernes", horas: "4:00 a 8:00 pm" },
+    { dias: "Miércoles", horas: "5:00 a 8:00 pm" },
+    // Sábado y domingo: pendiente de confirmar con Manuel.
+  ],
+  nota: "Martes cerrado.",
+};
