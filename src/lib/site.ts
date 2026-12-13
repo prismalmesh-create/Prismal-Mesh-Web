@@ -66,7 +66,7 @@ export const faqs = [
   },
   {
     q: "¿A dónde entregan y cuánto cuesta el envío?",
-    a: "Entregamos en Tepeaca, Tecamachalco y Acatzingo, Puebla. El envío es gratis en compras desde $399; en compras menores cuesta $80.",
+    a: "Entregamos en Tepeaca, Tecamachalco y Acatzingo, Puebla. El envío es gratis en compras desde $199; en compras menores cuesta $80.",
   },
   {
     q: "¿Cómo sé que recibieron mi pedido?",

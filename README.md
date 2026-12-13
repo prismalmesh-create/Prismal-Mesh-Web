@@ -47,7 +47,7 @@ El componente `src/components/Logo.tsx` muestra la marca (`Logo`) y el logo comp
 
 ## Costo de envío
 
-- **Regla actual:** compras menores a **$399** pagan **$80** de envío; desde **$399** el envío es gratis. El envío se calcula sobre el subtotal de productos.
+- **Regla actual:** compras menores a **$199** pagan **$80** de envío; desde **$199** el envío es gratis. El envío se calcula sobre el subtotal de productos.
 - El servidor es quien cobra: `supabase/functions/create-checkout/index.ts` (`SHIPPING_FEE`, `FREE_SHIPPING_FROM`) suma el envío al total del pedido y lo manda a Mercado Pago como un renglón "Envío".
 - El carrito muestra lo mismo con `src/lib/products.ts`. **Si cambias el monto o el mínimo, cámbialo en los dos archivos** y vuelve a publicar la función en Supabase (`supabase functions deploy create-checkout --no-verify-jwt`); un push a `main` solo actualiza el sitio, no la función.
 - Las entregas las hace un repartidor externo en auto. Los $80 son un monto provisional: ajústalo cuando se defina la tarifa real con el repartidor.
@@ -159,7 +159,7 @@ Pensada para personas de 12 a 50+ años, sobre todo desde el celular y la app An
 
 ### Mejoras para computadora y tableta (mismo público, 12 a 50+ años)
 
-- **Aviso superior** siempre visible: envío gratis desde $399, zona de entrega y formas de pago (se acorta en pantallas chicas).
+- **Aviso superior** siempre visible: envío gratis desde $199, zona de entrega y formas de pago (se acorta en pantallas chicas).
 - **Botón "Aa"** en la barra superior para **agrandar la letra** de todo el sitio (y de la app). Se recuerda en ese navegador. Componente: `src/components/TextSizeToggle.tsx`.
 - **Buscador en la barra superior** en computadora (lleva a `/tienda/?q=...`).
 - **Tienda**: 3 columnas en tableta y 4 en computadora, **ordenar por precio**, contador de productos por categoría y los agotados al final.

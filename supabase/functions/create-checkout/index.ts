@@ -22,9 +22,9 @@ const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 const enZona = (state: string, city: string) =>
   norm(state) === norm(ESTADO) && ZONA.some((m) => norm(m) === norm(city));
 
-// Envío: $80 en compras menores a $399; desde $399 es gratis. Debe coincidir con src/lib/products.ts.
+// Envío: $80 en compras menores a $199; desde $199 es gratis. Debe coincidir con src/lib/products.ts.
 const SHIPPING_FEE = 80;
-const FREE_SHIPPING_FROM = 399;
+const FREE_SHIPPING_FROM = 199;
 
 const cors = (origin: string) => ({
   "Access-Control-Allow-Origin": origin,

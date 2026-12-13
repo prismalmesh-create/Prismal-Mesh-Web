@@ -24,10 +24,10 @@ export const MAX_QTY = 10;
 export const formatMXN = (n: number) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
 
-// Envío: $80 en compras menores a $399; desde $399 es gratis.
+// Envío: $80 en compras menores a $199; desde $199 es gratis.
 // IMPORTANTE: el servidor cobra con su propia copia de estos valores
 // (supabase/functions/create-checkout/index.ts). Si los cambias, cámbialos en los dos lados.
 export const SHIPPING_FEE = 80;
-export const FREE_SHIPPING_FROM = 399;
+export const FREE_SHIPPING_FROM = 199;
 export const shippingFor = (subtotal: number) =>
   subtotal > 0 && subtotal < FREE_SHIPPING_FROM ? SHIPPING_FEE : 0;
