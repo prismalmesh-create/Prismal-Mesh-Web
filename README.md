@@ -215,4 +215,4 @@ Desde el 13-12-2026 **no hay envío a domicilio**: el cliente compra en línea y
 
 ## Calculadora de precio (/admin → Precios)
 
-Para productos en consignación de negocios asociados: con lo que se le paga al proveedor y la ganancia deseada, sugiere el precio de venta (terminado en 9) y desglosa IVA, ISR, comisión de Mercado Pago (3.49% + $4 + IVA, dinero al instante) y lo que queda. Considera si el proveedor factura (para acreditar IVA). Es una estimación; las tasas se pueden cambiar en "Impuestos y comisión".
+Para productos en consignación de negocios asociados: con lo que se le paga al proveedor y la ganancia deseada, sugiere el precio de venta (terminado en 9) y desglosa IVA, ISR, comisión de Mercado Pago (3.19% + $4 + IVA, dinero en 7 días; el plazo se configura en la cuenta de Mercado Pago) y lo que queda. Considera si el proveedor factura (para acreditar IVA). Es una estimación; las tasas se pueden cambiar en "Impuestos y comisión".

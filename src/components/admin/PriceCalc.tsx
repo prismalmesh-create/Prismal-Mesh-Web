@@ -142,7 +142,7 @@ export default function PriceCalc() {
     facturaProveedor: false,
     cobraIVA: true,
     isr: 2.5,
-    mpPct: 3.49,
+    mpPct: 3.19,
     mpFijo: 4,
   });
   const [propuesto, setPropuesto] = useState(0);
@@ -183,7 +183,7 @@ export default function PriceCalc() {
             onChange={set("isr")}
             hint="2.5% = retención de plataformas para venta de bienes. Confirma con tu contador cómo declarar las ventas de tu propia página."
           />
-          <Num label="Mercado Pago" suffix="%" step={0.01} value={p.mpPct} onChange={set("mpPct")} hint="Dinero al instante. Cambia si eliges 14 o 30 días." />
+          <Num label="Mercado Pago" suffix="%" step={0.01} value={p.mpPct} onChange={set("mpPct")} hint="Dinero en 7 días (3.19%). Al instante es 3.49%; en 30 días, 2.95%." />
           <Num label="Cargo fijo Mercado Pago" prefix="$" step={0.5} value={p.mpFijo} onChange={set("mpFijo")} />
         </div>
       </details>
