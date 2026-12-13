@@ -102,7 +102,7 @@ export const PICKUP = {
 // La ley pide la identidad y el domicilio de quien es responsable de los datos:
 // si vendes como persona física, pon tu nombre completo, p. ej. "Manuel … (Prismal Mesh)".
 export const PRIVACY = {
-  responsable: "Prismal Mesh",
+  responsable: "José Manuel Robles González, con nombre comercial Prismal Mesh",
   domicilio: "San Nicolás Zoyapetlayoca, Tepeaca, Puebla, C.P. 75215",
   actualizado: "13 de diciembre de 2026",
 };
