@@ -139,6 +139,13 @@ const textoCliente = (o: Order, d: Delivery) => {
   return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Recibimos tu pedido #${folio(o.id)} y ya lo estamos preparando.`;
 };
 
+// Pedido sin pagar: ofrecer ayuda (sin presionar). Se manda una sola vez.
+const textoRecuperar = (o: Order) => {
+  const nombre = o.customer.name.split(" ")[0];
+  const prods = o.items.map((i) => i.name).join(", ");
+  return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Vimos que tu pedido (${prods}) se quedó sin terminar de pagar. ¿Tuviste algún problema con el pago? Con gusto te ayudamos. Si ya no lo quieres, no te preocupes, no hay ningún compromiso.`;
+};
+
 // Lista del día para el repartidor: pedidos activos agrupados por municipio.
 function textoRuta(orders: Order[]) {
   const grupos = new Map<string, Order[]>();
@@ -403,9 +410,17 @@ function OrderCard({
             </p>
           )}
           {(o.status === "pending" || o.status === "failed") && (
-            <p className="rounded-lg bg-brand-black/5 p-3 text-sm text-brand-gray">
-              Este pedido no está pagado: el cliente abrió el pago pero no lo terminó. No lo entregues sin confirmar el pago.
-            </p>
+            <div className="rounded-lg bg-brand-black/5 p-3 text-sm text-brand-gray">
+              <p>
+                Este pedido no está pagado: el cliente abrió el pago pero no lo terminó. No lo entregues sin confirmar el pago.
+              </p>
+              <p className="mt-2">
+                Muchas veces fue un problema con la tarjeta o se distrajo. Un mensaje amable recupera varias de estas ventas:
+              </p>
+              <a className={`${btnWa} mt-2`} href={wa(c.phone, textoRecuperar(o))} target="_blank" rel="noreferrer">
+                Preguntarle si necesita ayuda
+              </a>
+            </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">

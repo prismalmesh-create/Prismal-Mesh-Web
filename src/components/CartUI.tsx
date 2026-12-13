@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
+import { useCatalog } from "./CatalogProvider";
+import type { Product } from "@/lib/products";
 import { FREE_SHIPPING_FROM, MAX_QTY, formatMXN, shippingFor } from "@/lib/products";
 import { ESTADO } from "@/lib/zona";
 import { PICKUP } from "@/lib/site";
@@ -119,6 +121,51 @@ export function AddedToast() {
           Te faltan <strong className="text-brand-goldLight">{formatMXN(falta)}</strong> para el envío gratis.
         </p>
       )}
+    </div>
+  );
+}
+
+// Venta cruzada: si falta poco para el envío gratis, sugiere lo que mejor completa la diferencia.
+// Primero los productos que alcanzan el mínimo con el menor precio; luego los más baratos.
+function CompletaEnvio({ total }: { total: number }) {
+  const { items, add } = useCart();
+  const { products } = useCatalog();
+  const falta = FREE_SHIPPING_FROM - total;
+  if (falta <= 0) return null;
+  const enCarrito = new Set(items.map((i) => i.product.id));
+  const candidatos = products.filter((p) => p.stock > 0 && !enCarrito.has(p.id));
+  const alcanzan = candidatos.filter((p) => p.price >= falta).sort((a, b) => a.price - b.price);
+  const resto = candidatos.filter((p) => p.price < falta).sort((a, b) => b.price - a.price);
+  const sugeridos: Product[] = [...alcanzan, ...resto].slice(0, 2);
+  if (sugeridos.length === 0) return null;
+  return (
+    <div className="mt-4">
+      <p className="text-sm font-semibold">Completa tu envío gratis</p>
+      <ul className="mt-2 space-y-2">
+        {sugeridos.map((p) => (
+          <li key={p.id} className="flex items-center gap-3 rounded-xl border border-brand-black/10 bg-white p-2">
+            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-white">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.images[0] ?? "/logo-mark.png"} alt="" className="h-full w-full object-contain p-1" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 text-sm leading-snug">{p.name}</p>
+              <p className="text-sm font-semibold">
+                {formatMXN(p.price)}
+                {p.price >= falta && <span className="ml-1.5 text-xs font-medium text-green-800">✓ envío gratis</span>}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => add(p.id)}
+              aria-label={`Agregar ${p.name}`}
+              className="flex h-11 shrink-0 items-center gap-1 rounded-full bg-brand-black px-4 text-sm font-medium text-brand-ivory"
+            >
+              <IconPlus className="h-4 w-4" /> Agregar
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -343,6 +390,7 @@ export function CartDrawer() {
                   </ul>
                   <div className="pb-5">
                     <FreeShippingBar total={total} />
+                    <CompletaEnvio total={total} />
                     <button
                       type="button"
                       onClick={() => setOpen(false)}

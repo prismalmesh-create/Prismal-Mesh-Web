@@ -195,3 +195,9 @@ En el paso 2 del carrito el cliente elige **Envío a domicilio** o **Recoger en 
 ## Aviso de privacidad
 
 Página `/privacidad/` (enlazada en el pie de página y en el paso de pago). Es también la URL de política de privacidad para Google Play: `https://prismalmesh.com/privacidad/`. Los datos del responsable y la fecha están en `PRIVACY` (`src/lib/site.ts`). Basado en la LFPDPPP publicada en el DOF el 20-03-2025; conviene que lo revise un abogado o contador.
+
+## Optimización de ventas
+
+- **Completa tu envío gratis** (carrito): si el pedido no llega a $199, sugiere hasta 2 productos con stock; primero los que alcanzan el mínimo al menor precio.
+- **Recuperar pagos sin terminar** (Pedidos → Sin pagar): botón de WhatsApp con un mensaje amable que ofrece ayuda, sin presionar.
+- **Pestaña Ventas** en /admin: ingresos, pedidos, ticket promedio, piezas por pedido, % de pagos terminados, entrega (domicilio/recoger/envío gratis), productos estrella, productos que se compran juntos, ventas por día, hora y municipio, con un consejo en cada tarjeta. Periodos: 7, 30, 90 días o todo.
