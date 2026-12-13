@@ -201,3 +201,14 @@ Página `/privacidad/` (enlazada en el pie de página y en el paso de pago). Es 
 - **Completa tu envío gratis** (carrito): si el pedido no llega a $199, sugiere hasta 2 productos con stock; primero los que alcanzan el mínimo al menor precio.
 - **Recuperar pagos sin terminar** (Pedidos → Sin pagar): botón de WhatsApp con un mensaje amable que ofrece ayuda, sin presionar.
 - **Pestaña Ventas** en /admin: ingresos, pedidos, ticket promedio, piezas por pedido, % de pagos terminados, entrega (domicilio/recoger/envío gratis), productos estrella, productos que se compran juntos, ventas por día, hora y municipio, con un consejo en cada tarjeta. Periodos: 7, 30, 90 días o todo.
+
+## Puntos de recogida (sin entrega a domicilio)
+
+Desde el 13-12-2026 **no hay envío a domicilio**: el cliente compra en línea y recoge en un punto.
+
+- Configuración: `PUNTOS` en `src/lib/puntos.ts` (nombre del negocio, dirección, horario, si cobra y si está activo) y su copia en `supabase/functions/create-checkout/index.ts` (id, activo, cobra). **Para activar Tepeaca o Tecamachalco**: llena sus datos, pon `activo: true` en los dos archivos y vuelve a desplegar la función.
+- Costo: San Nicolás siempre gratis. Puntos asociados: `SHIPPING_FEE` ($30) si la compra es menor a `FREE_SHIPPING_FROM` ($199), en `src/lib/products.ts` y en la función.
+- San Nicolás no publica la dirección (se manda por WhatsApp); los negocios asociados sí.
+- /admin → Pedidos: cada pedido muestra su punto; "Lista para el repartidor" agrupa por punto los paquetes que hay que llevar a los negocios asociados; pasos: Preparando → Ya está en el punto / Listo para recoger → Ya lo recogió. "Avisar al cliente" manda la dirección y horario del punto.
+- Función `create-checkout` v6: valida el punto y calcula el costo en el servidor.
+- El componente `AddressFields` y `src/lib/zona.ts` quedan sin usar en el carrito (se conservan por si vuelve el envío a domicilio).

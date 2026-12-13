@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogoFull } from "./Logo";
-import { ZONA_TEXTO, ESTADO } from "@/lib/zona";
+import { ESTADO } from "@/lib/zona";
+import { LUGARES_TEXTO } from "@/lib/puntos";
 import { CONTACT_EMAIL, NAV } from "@/lib/site";
 
 export default function SiteFooter() {
@@ -30,7 +31,7 @@ export default function SiteFooter() {
             {CONTACT_EMAIL}
           </a>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-brand-ivory/70">
-            Entregas en {ZONA_TEXTO}, {ESTADO}.
+            Recoge tu pedido en {LUGARES_TEXTO}, {ESTADO}.
           </p>
         </div>
       </div>

@@ -8,10 +8,9 @@ import { useCatalog } from "@/components/CatalogProvider";
 import Gallery from "@/components/Gallery";
 import ProductGrid from "@/components/ProductGrid";
 import { parseDescripcion } from "@/lib/descripcion";
-import { ZONA_TEXTO } from "@/lib/zona";
 import { CATEGORY_LABEL, FREE_SHIPPING_FROM, formatMXN, type Category } from "@/lib/products";
-import { IconBack, IconPlus, IconShield, IconStore, IconTruck } from "@/components/Icons";
-import { PICKUP } from "@/lib/site";
+import { IconBack, IconPlus, IconShield, IconStore } from "@/components/Icons";
+import { LUGARES_TEXTO, hayCostoRecogida } from "@/lib/puntos";
 
 function Detail() {
   const id = useSearchParams().get("id");
@@ -110,12 +109,18 @@ function Detail() {
 
         <ul className="mt-6 space-y-3 rounded-2xl border border-brand-gold/20 p-4 text-sm text-brand-ivory/85">
           <li className="flex items-start gap-3">
-            <IconTruck className="h-6 w-6 shrink-0 text-brand-gold" />
-            <span>Entrega en {ZONA_TEXTO}, Puebla. <strong className="text-brand-goldLight">Envío gratis desde {formatMXN(FREE_SHIPPING_FROM)}</strong>.</span>
-          </li>
-          <li className="flex items-start gap-3">
             <IconStore className="h-6 w-6 shrink-0 text-brand-gold" />
-            <span>O <strong className="text-brand-goldLight">recógelo gratis</strong> en nuestro mostrador de {PICKUP.zona}.</span>
+            <span>
+              Recógelo en <strong className="text-brand-goldLight">{LUGARES_TEXTO}</strong>.{" "}
+              {hayCostoRecogida ? (
+                <>
+                  En San Nicolás siempre es gratis; en los demás puntos, <strong className="text-brand-goldLight">gratis desde {formatMXN(FREE_SHIPPING_FROM)}</strong>.
+                </>
+              ) : (
+                <strong className="text-brand-goldLight">Sin costo.</strong>
+              )}{" "}
+              Te avisamos por WhatsApp cuando esté listo.
+            </span>
           </li>
           <li className="flex items-start gap-3">
             <IconShield className="h-6 w-6 shrink-0 text-brand-gold" />

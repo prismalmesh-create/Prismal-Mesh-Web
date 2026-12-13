@@ -1,3 +1,5 @@
+import { LUGARES_TEXTO, hayCostoRecogida } from "./puntos";
+import { FREE_SHIPPING_FROM, SHIPPING_FEE } from "./products";
 // Correo oficial de la tienda.
 export const CONTACT_EMAIL = "prismalmesh@gmail.com";
 
@@ -65,38 +67,26 @@ export const faqs = [
     a: "Sí. El pago se hace en la página de Mercado Pago; nosotros nunca vemos ni guardamos los datos de tu tarjeta.",
   },
   {
-    q: "¿A dónde entregan y cuánto cuesta el envío?",
-    a: "Entregamos en Tepeaca, Tecamachalco y Acatzingo, Puebla. El envío es gratis en compras desde $199; en compras menores cuesta $80.",
-  },
-  {
-    q: "¿Puedo recoger mi pedido sin pagar envío?",
-    a: "Sí. Al pagar elige “Recoger en mostrador” y no pagas envío. Estamos en San Nicolás Zoyapetlayoca, Tepeaca; te mandamos la ubicación exacta por WhatsApp cuando tu pedido esté listo.",
+    q: "¿Hacen entregas a domicilio?",
+    a: `Por ahora no: compras en línea y recoges tu pedido en uno de nuestros puntos (${LUGARES_TEXTO}). ${
+      hayCostoRecogida
+        ? `En San Nicolás siempre es gratis; en los demás puntos es gratis en compras desde $${FREE_SHIPPING_FROM} y, si no, cuesta $${SHIPPING_FEE}.`
+        : "Recoger no tiene costo."
+    } Al pagar eliges tu punto y te avisamos por WhatsApp cuando esté listo.`,
   },
   {
     q: "¿Cómo sé que recibieron mi pedido?",
-    a: "Al terminar el pago te llega la confirmación al correo que escribiste. Con tu teléfono te avisamos cuando vayamos en camino.",
+    a: "Al terminar el pago te llega la confirmación al correo que escribiste. Por WhatsApp te avisamos cuando tu pedido esté listo para recoger.",
   },
   {
     q: "Soy menor de edad, ¿puedo comprar?",
-    a: "Puedes armar tu carrito, pero pide a tu mamá, papá o un adulto de confianza que haga el pago y reciba el pedido contigo.",
+    a: "Puedes armar tu carrito, pero pide a tu mamá, papá o un adulto de confianza que haga el pago y recoja el pedido contigo.",
   },
   {
     q: "Tengo una duda sobre un producto o mi pedido",
     a: "Escríbenos a prismalmesh@gmail.com y te contesta una persona.",
   },
 ];
-
-// Mostrador para recoger pedidos (gratis). Se muestra en el carrito, Contacto y producto.
-// Por privacidad solo se publica la zona; la dirección exacta se manda al cliente por WhatsApp.
-export const PICKUP = {
-  zona: "San Nicolás Zoyapetlayoca, Tepeaca",
-  horario: [
-    { dias: "Lunes, jueves y viernes", horas: "4:00 a 8:00 pm" },
-    { dias: "Miércoles", horas: "5:00 a 8:00 pm" },
-    // Sábado y domingo: pendiente de confirmar con Manuel.
-  ],
-  nota: "Martes cerrado.",
-};
 
 // Datos del responsable para el aviso de privacidad (/privacidad).
 // La ley pide la identidad y el domicilio de quien es responsable de los datos:

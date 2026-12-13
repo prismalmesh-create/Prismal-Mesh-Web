@@ -5,10 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
 import { useCatalog } from "./CatalogProvider";
 import type { Product } from "@/lib/products";
-import { FREE_SHIPPING_FROM, MAX_QTY, formatMXN, shippingFor } from "@/lib/products";
-import { ESTADO } from "@/lib/zona";
-import { PICKUP } from "@/lib/site";
-import AddressFields from "./AddressFields";
+import { FREE_SHIPPING_FROM, MAX_QTY, formatMXN } from "@/lib/products";
+import { costoPunto, costoTexto, hayCostoRecogida, puntoPorId, puntosActivos } from "@/lib/puntos";
 import { IconCart, IconCheck, IconClose, IconMinus, IconPlus, IconTrash } from "./Icons";
 
 const CHECKOUT_URL = process.env.NEXT_PUBLIC_CHECKOUT_URL;
@@ -17,16 +15,10 @@ type Customer = {
   name: string;
   email: string;
   phone: string;
-  street: string;
-  neighborhood: string;
-  zip: string;
-  city: string;
-  state: string;
-  notes: string;
-  delivery: "domicilio" | "recoger";
+  punto: string; // id del punto de recogida (src/lib/puntos.ts)
 };
 
-const EMPTY: Customer = { name: "", email: "", phone: "", street: "", neighborhood: "", zip: "", city: "", state: ESTADO, notes: "", delivery: "domicilio" };
+const EMPTY: Customer = { name: "", email: "", phone: "", punto: puntosActivos.length === 1 ? puntosActivos[0].id : "" };
 
 type FieldDef = {
   key: keyof Customer;
@@ -39,15 +31,10 @@ type FieldDef = {
   hint?: string;
 };
 
-// Antes de la dirección (estado, municipio, código postal y colonia van en AddressFields).
 const TOP: FieldDef[] = [
   { key: "name", label: "Nombre completo", autoComplete: "name" },
   { key: "email", label: "Correo electrónico", type: "email", autoComplete: "email", inputMode: "email", hint: "Ahí te llega la confirmación de tu compra." },
-  { key: "phone", label: "Teléfono (10 dígitos)", type: "tel", autoComplete: "tel-national", pattern: "[0-9]{10}", inputMode: "numeric", hint: "Para avisarte cuando vayamos en camino." },
-  { key: "street", label: "Calle y número", autoComplete: "address-line1" },
-];
-const BOTTOM: FieldDef[] = [
-  { key: "notes", label: "Referencias de entrega (opcional)", required: false, hint: "Ej.: portón negro, junto a la tienda." },
+  { key: "phone", label: "Teléfono (10 dígitos)", type: "tel", autoComplete: "tel-national", pattern: "[0-9]{10}", inputMode: "numeric", hint: "Te avisamos por WhatsApp cuando tu pedido esté listo para recoger." },
 ];
 
 // Botón del carrito para la barra superior (computadora y tableta).
@@ -82,7 +69,7 @@ export function AddedToast() {
   }, [added, dismissAdded]);
 
   if (!added || open) return null;
-  const falta = FREE_SHIPPING_FROM - total;
+  const falta = hayCostoRecogida ? FREE_SHIPPING_FROM - total : 0;
 
   return (
     <div
@@ -118,7 +105,7 @@ export function AddedToast() {
       </div>
       {falta > 0 && (
         <p className="mt-2 border-t border-brand-gold/20 pt-2 text-xs text-brand-ivory/75">
-          Te faltan <strong className="text-brand-goldLight">{formatMXN(falta)}</strong> para el envío gratis.
+          Te faltan <strong className="text-brand-goldLight">{formatMXN(falta)}</strong> para recoger gratis en cualquier punto.
         </p>
       )}
     </div>
@@ -131,7 +118,7 @@ function CompletaEnvio({ total }: { total: number }) {
   const { items, add } = useCart();
   const { products } = useCatalog();
   const falta = FREE_SHIPPING_FROM - total;
-  if (falta <= 0) return null;
+  if (!hayCostoRecogida || falta <= 0) return null;
   const enCarrito = new Set(items.map((i) => i.product.id));
   const candidatos = products.filter((p) => p.stock > 0 && !enCarrito.has(p.id));
   const alcanzan = candidatos.filter((p) => p.price >= falta).sort((a, b) => a.price - b.price);
@@ -140,7 +127,7 @@ function CompletaEnvio({ total }: { total: number }) {
   if (sugeridos.length === 0) return null;
   return (
     <div className="mt-4">
-      <p className="text-sm font-semibold">Completa tu envío gratis</p>
+      <p className="text-sm font-semibold">Completa para recoger gratis</p>
       <ul className="mt-2 space-y-2">
         {sugeridos.map((p) => (
           <li key={p.id} className="flex items-center gap-3 rounded-xl border border-brand-black/10 bg-white p-2">
@@ -152,7 +139,7 @@ function CompletaEnvio({ total }: { total: number }) {
               <p className="line-clamp-2 text-sm leading-snug">{p.name}</p>
               <p className="text-sm font-semibold">
                 {formatMXN(p.price)}
-                {p.price >= falta && <span className="ml-1.5 text-xs font-medium text-green-800">✓ envío gratis</span>}
+                {p.price >= falta && <span className="ml-1.5 text-xs font-medium text-green-800">✓ recoges gratis</span>}
               </p>
             </div>
             <button
@@ -171,24 +158,26 @@ function CompletaEnvio({ total }: { total: number }) {
 }
 
 function FreeShippingBar({ total }: { total: number }) {
+  if (!hayCostoRecogida) return null;
+  const gratisSiempre = puntosActivos.filter((p) => !p.cobra).map((p) => p.lugar).join(" y ");
   const pct = Math.min(100, Math.round((total / FREE_SHIPPING_FROM) * 100));
   const done = total >= FREE_SHIPPING_FROM;
   return (
     <div className="rounded-xl bg-brand-black/5 p-3">
       <p className="text-sm">
         {done ? (
-          <span className="font-semibold text-green-800">🎉 ¡Tu envío es gratis!</span>
+          <span className="font-semibold text-green-800">🎉 ¡Recoges gratis en cualquier punto!</span>
         ) : (
           <>
-            Agrega <strong>{formatMXN(FREE_SHIPPING_FROM - total)}</strong> más y tu envío es <strong>gratis</strong>.
-            <span className="mt-0.5 block text-xs text-brand-gray">O recoge gratis en nuestro mostrador de {PICKUP.zona}.</span>
+            Agrega <strong>{formatMXN(FREE_SHIPPING_FROM - total)}</strong> más y recoges <strong>gratis</strong> en cualquier punto.
+            {gratisSiempre && <span className="mt-0.5 block text-xs text-brand-gray">En {gratisSiempre} siempre es gratis.</span>}
           </>
         )}
       </p>
       <div
         className="mt-2 h-2 overflow-hidden rounded-full bg-brand-black/10"
         role="progressbar"
-        aria-label="Avance hacia el envío gratis"
+        aria-label="Avance para recoger gratis"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
@@ -276,8 +265,8 @@ export function CartDrawer() {
     window.location.href = data.url;
   }
 
-  const pickup = customer.delivery === "recoger";
-  const envio = pickup ? 0 : shippingFor(total);
+  const punto = puntoPorId(customer.punto);
+  const envio = costoPunto(punto, total);
 
   const renderField = (f: FieldDef) => (
     <label key={f.key} className="col-span-2 block text-sm">
@@ -403,28 +392,20 @@ export function CartDrawer() {
               ) : (
                 CHECKOUT_URL && (
                   <fieldset className="grid grid-cols-2 gap-x-3 gap-y-4 pb-6 pt-4">
-                    <legend className="sr-only">Datos de contacto y envío</legend>
-                    <div className="col-span-2" role="radiogroup" aria-label="¿Cómo quieres recibir tu pedido?">
-                      <p className="text-sm font-medium text-brand-black/80">¿Cómo quieres recibir tu pedido?</p>
+                    <legend className="sr-only">Datos de contacto y punto de recogida</legend>
+                    <div className="col-span-2" role="radiogroup" aria-label="¿Dónde quieres recoger tu pedido?">
+                      <p className="text-sm font-medium text-brand-black/80">¿Dónde quieres recoger tu pedido?</p>
                       <div className="mt-2 grid gap-2">
-                        {(
-                          [
-                            {
-                              id: "domicilio",
-                              title: "Envío a domicilio",
-                              sub: shippingFor(total) === 0 ? "Gratis en tu compra" : `${formatMXN(shippingFor(total))} · gratis desde ${formatMXN(FREE_SHIPPING_FROM)}`,
-                            },
-                            { id: "recoger", title: "Recoger en mostrador", sub: `Gratis · ${PICKUP.zona}` },
-                          ] as const
-                        ).map((o) => {
-                          const on = customer.delivery === o.id;
+                        {puntosActivos.map((pt) => {
+                          const on = customer.punto === pt.id;
+                          const costo = costoPunto(pt, total);
                           return (
                             <button
-                              key={o.id}
+                              key={pt.id}
                               type="button"
                               role="radio"
                               aria-checked={on}
-                              onClick={() => setCustomer((c) => ({ ...c, delivery: o.id }))}
+                              onClick={() => setCustomer((c) => ({ ...c, punto: pt.id }))}
                               className={`flex min-h-14 items-center gap-3 rounded-xl border px-4 py-2 text-left transition-colors ${
                                 on ? "border-brand-goldDark bg-brand-gold/15" : "border-brand-black/20 bg-white"
                               }`}
@@ -432,34 +413,43 @@ export function CartDrawer() {
                               <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-brand-goldDark" : "border-brand-black/30"}`}>
                                 {on && <span className="h-2.5 w-2.5 rounded-full bg-brand-goldDark" />}
                               </span>
-                              <span>
-                                <span className="block font-medium">{o.title}</span>
-                                <span className="block text-xs text-brand-gray">{o.sub}</span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block font-medium">{pt.lugar}</span>
+                                <span className="block text-xs text-brand-gray">{pt.negocio}</span>
+                              </span>
+                              <span className={`shrink-0 text-sm font-semibold ${costo === 0 ? "text-green-800" : ""}`}>
+                                {costo === 0 ? "Gratis" : formatMXN(costo)}
                               </span>
                             </button>
                           );
                         })}
                       </div>
+                      {!punto && <p className="mt-2 text-xs text-brand-gray">Elige un punto para continuar.</p>}
                     </div>
-                    {pickup && (
+                    {punto && (
                       <div className="col-span-2 rounded-xl bg-brand-black/5 p-3 text-sm">
-                        <p className="font-medium">Horario del mostrador</p>
-                        <ul className="mt-1 text-brand-gray">
-                          {PICKUP.horario.map((h) => (
-                            <li key={h.dias}>{h.dias}: {h.horas}</li>
-                          ))}
-                          {PICKUP.nota && <li>{PICKUP.nota}</li>}
-                        </ul>
-                        <p className="mt-2 text-xs text-brand-gray">Te avisamos por WhatsApp cuando esté listo y te mandamos la ubicación exacta.</p>
+                        <p className="font-medium">
+                          {punto.negocio} · {punto.lugar}
+                        </p>
+                        {punto.direccion ? (
+                          <p className="text-brand-gray">{punto.direccion}</p>
+                        ) : (
+                          <p className="text-brand-gray">Te mandamos la ubicación exacta por WhatsApp.</p>
+                        )}
+                        {punto.horario.length > 0 && (
+                          <ul className="mt-1 text-brand-gray">
+                            {punto.horario.map((h) => (
+                              <li key={h.dias}>
+                                {h.dias}: {h.horas}
+                              </li>
+                            ))}
+                            {punto.nota && <li>{punto.nota}</li>}
+                          </ul>
+                        )}
+                        <p className="mt-2 text-xs text-brand-gray">{costoTexto(punto)}. Te avisamos por WhatsApp cuando tu pedido esté listo.</p>
                       </div>
                     )}
-                    {TOP.filter((f) => !(pickup && f.key === "street")).map(renderField)}
-                    {!pickup && (
-                      <>
-                        <AddressFields value={customer} onChange={(patch) => setCustomer((c) => ({ ...c, ...patch }))} />
-                        {BOTTOM.map(renderField)}
-                      </>
-                    )}
+                    {TOP.map(renderField)}
                   </fieldset>
                 )
               )}
@@ -472,7 +462,7 @@ export function CartDrawer() {
                   <span>{formatMXN(total)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>{pickup ? "Recoger en mostrador" : "Envío"}</span>
+                  <span>{punto ? `Recoger en ${punto.lugar}` : "Recoger"}</span>
                   <span className={envio === 0 ? "font-semibold text-green-800" : ""}>{envio === 0 ? "Gratis" : formatMXN(envio)}</span>
                 </div>
               </div>
@@ -504,7 +494,7 @@ export function CartDrawer() {
                   </button>
                   <button
                     type="submit"
-                    disabled={status === "loading"}
+                    disabled={status === "loading" || !punto}
                     className="h-14 flex-1 rounded-full bg-brand-black text-lg font-medium text-brand-ivory transition-colors hover:bg-brand-goldDark disabled:opacity-60"
                   >
                     {status === "loading" ? "Abriendo el pago…" : "Pagar con Mercado Pago"}

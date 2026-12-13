@@ -34,14 +34,11 @@ export default function Privacidad() {
       <h2 className={h2}>2. Qué datos recabamos</h2>
       <ul className={ul}>
         <li>
-          <strong>Para tu pedido:</strong> nombre completo, correo electrónico y teléfono.
+          <strong>Para tu pedido:</strong> nombre completo, correo electrónico, teléfono y el punto de recogida que
+          elijas.
         </li>
         <li>
-          <strong>Si eliges envío a domicilio:</strong> calle y número, colonia, código postal, municipio, estado y
-          referencias de entrega.
-        </li>
-        <li>
-          <strong>Del pedido:</strong> productos, cantidades, importes, forma de entrega, estado del pago y de la
+          <strong>Del pedido:</strong> productos, cantidades, importes, punto de recogida, estado del pago y de la
           entrega.
         </li>
         <li>
@@ -59,7 +56,7 @@ export default function Privacidad() {
       <p className={p}>Finalidades necesarias para darte el servicio:</p>
       <ul className={ul}>
         <li>Registrar tu pedido y procesar el pago con Mercado Pago.</li>
-        <li>Preparar y entregar tu pedido, o tenerlo listo para que lo recojas en mostrador.</li>
+        <li>Preparar tu pedido y tenerlo listo en el punto de recogida que elegiste.</li>
         <li>Avisarte del estado de tu pedido por correo, llamada o WhatsApp.</li>
         <li>Atender dudas, aclaraciones, cambios y devoluciones.</li>
         <li>Cumplir obligaciones legales y fiscales.</li>
@@ -76,8 +73,8 @@ export default function Privacidad() {
           <strong>Mercado Pago</strong>, para procesar tu pago (con tu nombre, correo, teléfono e importe).
         </li>
         <li>
-          <strong>La persona que reparte nuestros pedidos</strong>, únicamente con tu nombre, teléfono, dirección,
-          referencias y productos, para hacer la entrega.
+          <strong>Los negocios asociados que funcionan como punto de recogida y la persona que les lleva los
+          paquetes</strong>, únicamente con tu nombre, teléfono, número de pedido y productos, para entregártelo.
         </li>
         <li>
           <strong>Proveedores de tecnología</strong> que alojan la tienda y su base de datos (Cloudflare y Supabase).

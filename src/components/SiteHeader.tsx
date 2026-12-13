@@ -9,7 +9,7 @@ import { IconSearch } from "./Icons";
 import TextSizeToggle from "./TextSizeToggle";
 import { NAV } from "@/lib/site";
 import { FREE_SHIPPING_FROM } from "@/lib/products";
-import { ZONA_TEXTO } from "@/lib/zona";
+import { LUGARES_TEXTO, hayCostoRecogida } from "@/lib/puntos";
 
 // Buscador de la barra superior (computadora y tableta grande).
 function HeaderSearch() {
@@ -51,9 +51,8 @@ export default function SiteHeader() {
     <header className="sticky top-0 z-30 border-b border-brand-gold/20 bg-brand-black/90 pt-[env(safe-area-inset-top)] backdrop-blur">
       {/* Aviso: lo más importante para decidir comprar, siempre visible. */}
       <p className="bg-brand-gold px-4 py-1.5 text-center text-xs font-semibold text-brand-black sm:text-sm">
-        🚚 Envío gratis desde ${FREE_SHIPPING_FROM}
-        <span className="hidden sm:inline"> · o recoge gratis en San Nicolás</span>
-        <span className="hidden xl:inline"> · Entregas en {ZONA_TEXTO}</span>
+        🏪 Compra en línea y recoge en {LUGARES_TEXTO}
+        <span className="hidden sm:inline">{hayCostoRecogida ? ` · gratis desde $${FREE_SHIPPING_FROM}` : " · sin costo"}</span>
         <span className="hidden lg:inline"> · Paga con tarjeta, transferencia o efectivo</span>
       </p>
 

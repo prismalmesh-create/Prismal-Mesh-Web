@@ -6,13 +6,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FREE_SHIPPING_FROM, formatMXN } from "@/lib/products";
+import { puntoPorId } from "@/lib/puntos";
 
 type Row = {
   created_at: string;
   status: string;
   total: number;
   items: { id: string; name: string; qty: number; price: number }[];
-  customer: { city?: string; delivery?: string };
+  customer: { city?: string; delivery?: string; punto?: string };
   delivery_status: string;
 };
 
@@ -92,9 +93,10 @@ export default function SalesPanel({ sb }: { sb: SupabaseClient }) {
     const ingresos = pagados.reduce((n, r) => n + Number(r.total), 0);
     const productos = pagados.reduce((n, r) => n + r.items.reduce((k, i) => k + i.qty * Number(i.price), 0), 0);
     const envioCobrado = Math.max(0, Math.round((ingresos - productos) * 100) / 100);
-    const recoger = pagados.filter((r) => r.customer?.delivery === "recoger").length;
-    const domicilio = pagados.length - recoger;
-    const gratis = pagados.filter((r) => r.customer?.delivery !== "recoger" && r.items.reduce((k, i) => k + i.qty * Number(i.price), 0) >= FREE_SHIPPING_FROM).length;
+    const lugar = (r: Row) =>
+      puntoPorId(r.customer?.punto ?? (r.customer?.delivery === "recoger" ? "san-nicolas" : ""))?.lugar ??
+      (r.customer?.city ? `Domicilio ${r.customer.city}` : "Sin dato");
+    const bajoMinimo = pagados.filter((r) => r.items.reduce((k, i) => k + i.qty * Number(i.price), 0) < FREE_SHIPPING_FROM).length;
     const unidades = pagados.reduce((n, r) => n + r.items.reduce((k, i) => k + i.qty, 0), 0);
 
     const porProducto = new Map<string, { label: string; qty: number; monto: number }>();
@@ -127,8 +129,8 @@ export default function SalesPanel({ sb }: { sb: SupabaseClient }) {
       const h = d.getHours();
       const f = FRANJAS.findIndex((x) => h >= x.from && h < x.to);
       if (f >= 0) franjas[f].value += 1;
-      const city = r.customer?.delivery === "recoger" ? "Recoge en mostrador" : r.customer?.city || "Sin dato";
-      municipios.set(city, (municipios.get(city) ?? 0) + 1);
+      const l = lugar(r);
+      municipios.set(l, (municipios.get(l) ?? 0) + 1);
     }
     const entregados = pagados.filter((r) => r.delivery_status === "entregado").length;
     const fallidos = pagados.filter((r) => r.delivery_status === "no_entregado").length;
@@ -140,9 +142,7 @@ export default function SalesPanel({ sb }: { sb: SupabaseClient }) {
       ticket: pagados.length ? ingresos / pagados.length : 0,
       unidadesPorPedido: pagados.length ? unidades / pagados.length : 0,
       envioCobrado,
-      recoger,
-      domicilio,
-      gratis,
+      bajoMinimo,
       top,
       combos,
       dias,
@@ -213,14 +213,14 @@ export default function SalesPanel({ sb }: { sb: SupabaseClient }) {
 
           <Card
             title="Entrega"
-            hint={`Si casi nadie llega a ${formatMXN(FREE_SHIPPING_FROM)}, arma kits a ese precio. Si muchos recogen, el mostrador está funcionando: promuévelo.`}
+            hint={`Si muchos pedidos quedan abajo de ${formatMXN(FREE_SHIPPING_FROM)}, arma kits a ese precio para subir el ticket.`}
           >
             <ul className="space-y-1 text-sm">
               <li>
-                A domicilio: <strong>{m.domicilio}</strong> ({m.gratis} con envío gratis) · Recogen en mostrador: <strong>{m.recoger}</strong>
+                Pedidos abajo de {formatMXN(FREE_SHIPPING_FROM)}: <strong>{m.bajoMinimo}</strong> de {m.pagados}
               </li>
               <li>
-                Envío cobrado a clientes: <strong>{formatMXN(m.envioCobrado)}</strong>
+                Cobrado por recoger en puntos asociados: <strong>{formatMXN(m.envioCobrado)}</strong>
               </li>
               <li>
                 Entregados: <strong>{m.entregados}</strong> · No se entregaron: <strong>{m.fallidos}</strong>
@@ -252,7 +252,7 @@ export default function SalesPanel({ sb }: { sb: SupabaseClient }) {
             <Bars data={m.franjas} />
           </Card>
 
-          <Card title="De dónde compran" hint="Concentra volantes y anuncios en el municipio que más compra; prueba promociones en el que menos.">
+          <Card title="Punto de recogida" hint="Concentra volantes y anuncios cerca del punto que más vende; prueba promociones en el que menos.">
             <Bars data={m.municipios} />
           </Card>
         </div>

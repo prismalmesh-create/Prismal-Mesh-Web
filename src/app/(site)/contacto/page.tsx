@@ -1,23 +1,29 @@
 import Link from "next/link";
-import { CONTACT_EMAIL, PICKUP, faqs } from "@/lib/site";
-import { ZONA_TEXTO } from "@/lib/zona";
-import { FREE_SHIPPING_FROM, SHIPPING_FEE } from "@/lib/products";
-import { IconMail, IconShield, IconStore, IconTruck } from "@/components/Icons";
+import { CONTACT_EMAIL, faqs } from "@/lib/site";
+import { costoTexto, puntosActivos } from "@/lib/puntos";
+import { IconMail, IconShield, IconStore } from "@/components/Icons";
 import Faq from "@/components/Faq";
 
 export const metadata = {
   title: "Contacto y preguntas frecuentes | Prismal Mesh",
-  description: "Escríbenos para resolver dudas sobre productos o pedidos. Formas de pago, envíos y zona de entrega.",
+  description: "Escríbenos para resolver dudas sobre productos o pedidos. Formas de pago y puntos de recogida.",
 };
 
-const cards = [
+const cards: { Icon: typeof IconMail; title: string; text: string; href?: string; cta?: string }[] = [
   { Icon: IconMail, title: "Escríbenos", text: "Te contesta una persona, no un robot.", href: `mailto:${CONTACT_EMAIL}`, cta: CONTACT_EMAIL },
-  { Icon: IconTruck, title: "Entregas", text: `En ${ZONA_TEXTO}, Puebla. Gratis desde $${FREE_SHIPPING_FROM}; si no, $${SHIPPING_FEE}.` },
-  {
+  ...puntosActivos.map((p) => ({
     Icon: IconStore,
-    title: "Recoge gratis",
-    text: `Mostrador en ${PICKUP.zona}. ${PICKUP.horario.map((h) => `${h.dias}: ${h.horas}`).join(". ")}. ${PICKUP.nota}`,
-  },
+    title: `Recoge en ${p.lugar}`,
+    text: [
+      p.negocio,
+      p.direccion || "Ubicación exacta por WhatsApp al confirmar tu pedido",
+      ...p.horario.map((h) => `${h.dias}: ${h.horas}`),
+      p.nota ?? "",
+      costoTexto(p),
+    ]
+      .filter(Boolean)
+      .join(". ") + ".",
+  })),
   { Icon: IconShield, title: "Pago seguro", text: "Con Mercado Pago: tarjeta, transferencia o efectivo." },
 ];
 

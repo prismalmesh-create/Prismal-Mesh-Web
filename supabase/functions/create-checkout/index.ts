@@ -1,7 +1,7 @@
 // Supabase Edge Function (Deno): guarda el pedido y crea una preferencia de
 // Mercado Pago (Checkout Pro). Devuelve la URL a la que se envía al cliente.
 //
-// El navegador solo manda ids, cantidades y datos de envío. Precio, nombre y stock
+// El navegador solo manda ids, cantidades, datos de contacto y el punto de recogida. Precio, nombre y stock
 // se leen de la tabla "products" de Supabase (la que se edita desde /admin), así
 // nadie puede cambiarlos desde el navegador.
 //
@@ -15,15 +15,15 @@ const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
-// Zona de entrega. Debe coincidir con MUNICIPIOS_ZONA en src/lib/zona.ts.
-const ESTADO = "Puebla";
-const ZONA = ["Tepeaca", "Tecamachalco", "Acatzingo"];
-const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-const enZona = (state: string, city: string) =>
-  norm(state) === norm(ESTADO) && ZONA.some((m) => norm(m) === norm(city));
-
-// Envío: $80 en compras menores a $199; desde $199 es gratis. Debe coincidir con src/lib/products.ts.
-const SHIPPING_FEE = 80;
+// Puntos de recogida (ya no hay entrega a domicilio). Debe coincidir con PUNTOS en src/lib/puntos.ts:
+// mismo id, activo y cobra. San Nicolás siempre es gratis; los negocios asociados cobran
+// SHIPPING_FEE si la compra es menor a FREE_SHIPPING_FROM.
+const PUNTOS: { id: string; activo: boolean; cobra: boolean }[] = [
+  { id: "san-nicolas", activo: true, cobra: false },
+  { id: "tepeaca", activo: false, cobra: true },
+  { id: "tecamachalco", activo: false, cobra: true },
+];
+const SHIPPING_FEE = 30;
 const FREE_SHIPPING_FROM = 199;
 
 const cors = (origin: string) => ({
@@ -39,33 +39,16 @@ const json = (body: unknown, status: number, origin: string) =>
     headers: { ...cors(origin), "Content-Type": "application/json" },
   });
 
-// "domicilio": entrega con repartidor (dirección obligatoria y dentro de la zona).
-// "recoger": el cliente recoge gratis en el mostrador de San Nicolás Zoyapetlayoca (sin dirección).
-type Delivery = "domicilio" | "recoger";
-
 function cleanCustomer(raw: any) {
   const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-  const delivery: Delivery = raw?.delivery === "recoger" ? "recoger" : "domicilio";
   const c = {
-    delivery,
+    delivery: "recoger" as const,
+    punto: s(raw?.punto, 40),
     name: s(raw?.name, 100),
     email: s(raw?.email, 120),
     phone: s(raw?.phone, 20).replace(/\D/g, ""),
-    street: s(raw?.street, 150),
-    neighborhood: s(raw?.neighborhood, 100),
-    zip: s(raw?.zip, 5),
-    city: s(raw?.city, 100),
-    state: s(raw?.state, 60),
-    notes: s(raw?.notes, 300),
   };
-  const contacto = c.name && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email) && /^\d{10}$/.test(c.phone);
-  if (delivery === "recoger") {
-    // Sin dirección: se guarda solo lo necesario para avisarle.
-    return contacto
-      ? { ...c, street: "", neighborhood: "", zip: "", city: "", state: "", notes: "" }
-      : null;
-  }
-  const ok = contacto && c.street && c.neighborhood && c.city && c.state && /^\d{5}$/.test(c.zip);
+  const ok = c.name && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email) && /^\d{10}$/.test(c.phone);
   return ok ? c : null;
 }
 
@@ -101,10 +84,9 @@ Deno.serve(async (req) => {
     return json({ error: "Carrito inválido" }, 400, origin);
   }
   const customer = cleanCustomer(body?.customer);
-  if (!customer) return json({ error: "Revisa tus datos de contacto y envío" }, 400, origin);
-  if (customer.delivery === "domicilio" && !enZona(customer.state, customer.city)) {
-    return json({ error: `Por ahora solo entregamos en ${ZONA.join(", ")}, ${ESTADO}.` }, 400, origin);
-  }
+  if (!customer) return json({ error: "Revisa tu nombre, correo y teléfono (10 dígitos)" }, 400, origin);
+  const punto = PUNTOS.find((p) => p.id === customer.punto && p.activo);
+  if (!punto) return json({ error: "Elige un punto de recogida." }, 400, origin);
 
   // Cantidad pedida por producto (si un id viene repetido, se suman).
   const wanted = new Map<string, number>();
@@ -155,7 +137,7 @@ Deno.serve(async (req) => {
   const subtotal = Math.round(lines.reduce((n, l) => n + l.qty * l.price, 0) * 100) / 100;
   // El envío no se guarda en "items" (el descuento de stock solo espera productos);
   // el total del pedido sí lo incluye, y coincide con lo que cobra Mercado Pago.
-  const envio = customer.delivery === "recoger" || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
+  const envio = punto.cobra && subtotal < FREE_SHIPPING_FROM ? SHIPPING_FEE : 0;
   const total = subtotal + envio;
 
   // 1) Guardar el pedido
@@ -185,7 +167,7 @@ Deno.serve(async (req) => {
           currency_id: "MXN",
         })),
         ...(envio > 0
-          ? [{ id: "envio", title: "Envío", quantity: 1, unit_price: envio, currency_id: "MXN" }]
+          ? [{ id: "envio", title: "Envío al punto de recogida", quantity: 1, unit_price: envio, currency_id: "MXN" }]
           : []),
       ],
       payer: { name: customer.name, email: customer.email, phone: { number: customer.phone } },

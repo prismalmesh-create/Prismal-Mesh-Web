@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FREE_SHIPPING_FROM, SHIPPING_FEE, formatMXN } from "@/lib/products";
+import { puntoPorId, type Punto } from "@/lib/puntos";
 
 export type Delivery = "pendiente" | "preparando" | "en_camino" | "entregado" | "no_entregado" | "cancelado";
 
@@ -22,6 +23,7 @@ type Customer = {
   state: string;
   notes?: string;
   delivery?: "domicilio" | "recoger";
+  punto?: string; // id del punto de recogida (pedidos nuevos)
 };
 export type Order = {
   id: string;
@@ -89,9 +91,22 @@ const enFiltro = (o: Order, f: Filtro) => {
 };
 
 export const folio = (id: string) => id.slice(0, 6).toUpperCase();
-const esRecoger = (o: Order) => o.customer.delivery === "recoger";
+const puntoDe = (o: Order): Punto | undefined =>
+  puntoPorId(o.customer.punto ?? (o.customer.delivery === "recoger" ? "san-nicolas" : ""));
+const esRecoger = (o: Order) => !!puntoDe(o);
+// Pedidos que el repartidor debe llevar a un negocio asociado (todo menos San Nicolás).
+const vaAPunto = (o: Order) => {
+  const p = puntoDe(o);
+  return !!p && p.id !== "san-nicolas";
+};
+const nombrePunto = (p: Punto) => (p.negocio ? `${p.negocio} (${p.lugar})` : p.lugar);
 // En pedidos para recoger, "en_camino" significa "listo para recoger".
-const etiqueta = (o: Order, d: Delivery) => (esRecoger(o) && d === "en_camino" ? "Listo para recoger" : ENTREGA[d].label);
+const etiqueta = (o: Order, d: Delivery) => {
+  if (!esRecoger(o)) return ENTREGA[d].label;
+  if (d === "en_camino") return vaAPunto(o) ? "Ya está en el punto" : "Listo para recoger";
+  if (d === "preparando" && vaAPunto(o)) return "Preparando / por llevar";
+  return ENTREGA[d].label;
+};
 const fecha = (iso: string) =>
   new Date(iso).toLocaleString("es-MX", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const subtotal = (o: Order) => o.items.reduce((n, i) => n + i.qty * Number(i.price), 0);
@@ -105,6 +120,18 @@ const wa = (phone: string | null, text: string) =>
 // Mensaje con todo lo que necesita el repartidor.
 function textoRepartidor(o: Order) {
   const c = o.customer;
+  const pt = puntoDe(o);
+  if (pt) {
+    return [
+      `📦 Pedido #${folio(o.id)} – Prismal Mesh`,
+      `🏪 Llevar a: ${nombrePunto(pt)}${pt.direccion ? ` – ${pt.direccion}` : ""}`,
+      `👤 Cliente: ${c.name} · 📞 ${c.phone}`,
+      "",
+      ...o.items.map((i) => `• ${i.qty} × ${i.name}`),
+      "",
+      o.status === "paid" ? "💳 YA PAGADO (no cobrar)" : `💳 COBRAR ${formatMXN(Number(o.total))}`,
+    ].join("\n");
+  }
   const cobro = o.status === "paid" ? "YA PAGADO (no cobrar)" : `COBRAR ${formatMXN(Number(o.total))}`;
   return [
     `📦 Pedido #${folio(o.id)} – Prismal Mesh`,
@@ -124,11 +151,16 @@ function textoRepartidor(o: Order) {
 
 const textoCliente = (o: Order, d: Delivery) => {
   const nombre = o.customer.name.split(" ")[0];
-  if (esRecoger(o)) {
+  const pt = puntoDe(o);
+  if (pt) {
+    const donde = pt.direccion
+      ? `en ${nombrePunto(pt)}, ${pt.direccion}`
+      : `en nuestro mostrador de ${pt.lugar}. Te comparto la ubicación:`;
+    const horario = pt.horario.length ? ` Horario: ${pt.horario.map((h) => `${h.dias} ${h.horas}`).join("; ")}.` : "";
     if (d === "en_camino" || d === "no_entregado")
-      return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya está listo para recoger en nuestro mostrador de San Nicolás Zoyapetlayoca. Te comparto la ubicación: `;
+      return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya está listo para recoger ${donde}${pt.direccion ? "." : ""}${horario} Menciona tu número de pedido al recoger.`;
     if (d === "entregado") return `Hola ${nombre}, gracias por recoger tu pedido #${folio(o.id)} de Prismal Mesh. ¡Que lo disfrutes!`;
-    return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Recibimos tu pedido #${folio(o.id)} para recoger en mostrador. Te avisamos por aquí cuando esté listo.`;
+    return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Recibimos tu pedido #${folio(o.id)} para recoger en ${pt.lugar}. Te avisamos por aquí cuando esté listo.`;
   }
   if (d === "en_camino")
     return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya va en camino a tu domicilio. ¡Gracias por tu compra!`;
@@ -150,20 +182,24 @@ const textoRecuperar = (o: Order) => {
 function textoRuta(orders: Order[]) {
   const grupos = new Map<string, Order[]>();
   for (const o of orders) {
-    const k = o.customer.city || "Sin municipio";
+    const pt = puntoDe(o);
+    const k = pt ? `${nombrePunto(pt)}${pt.direccion ? ` – ${pt.direccion}` : ""}` : o.customer.city || "Sin dato";
     grupos.set(k, [...(grupos.get(k) ?? []), o]);
   }
   const hoy = new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
-  const out = [`🚚 Entregas Prismal Mesh – ${hoy}`, `${orders.length} ${orders.length === 1 ? "pedido" : "pedidos"}`, ""];
+  const out = [`🚚 Paquetes Prismal Mesh para los puntos – ${hoy}`, `${orders.length} ${orders.length === 1 ? "pedido" : "pedidos"}`, ""];
   for (const [city, list] of Array.from(grupos.entries())) {
     out.push(`━━ ${city.toUpperCase()} (${list.length}) ━━`);
     for (const o of list) {
       out.push(`#${folio(o.id)} · ${o.customer.name} · ${o.customer.phone}`);
-      out.push(`   ${o.customer.street}, Col. ${o.customer.neighborhood}`);
-      if (o.customer.notes) out.push(`   Ref.: ${o.customer.notes}`);
+      if (!puntoDe(o)) {
+        out.push(`   ${o.customer.street}, Col. ${o.customer.neighborhood}`);
+        if (o.customer.notes) out.push(`   Ref.: ${o.customer.notes}`);
+      }
       out.push(`   ${o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}`);
       out.push(`   ${o.status === "paid" ? "Pagado" : `Cobrar ${formatMXN(Number(o.total))}`}`);
-      out.push(`   ${mapsUrl(o.customer)}`, "");
+      if (!puntoDe(o)) out.push(`   ${mapsUrl(o.customer)}`);
+      out.push("");
     }
   }
   return out.join("\n").trim();
@@ -225,7 +261,11 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
   }, [load]);
 
   const porEntregar = useMemo(() => (orders ?? []).filter((o) => enFiltro(o, "por_entregar")), [orders]);
-  const ruta = useMemo(() => porEntregar.filter((o) => !esRecoger(o)), [porEntregar]);
+  // Lista para el repartidor: pedidos de los negocios asociados que todavía no llegan a su punto.
+  const ruta = useMemo(
+    () => porEntregar.filter((o) => (vaAPunto(o) || !esRecoger(o)) && o.delivery_status !== "en_camino"),
+    [porEntregar]
+  );
   useEffect(() => onCount?.(porEntregar.length), [porEntregar.length, onCount]);
 
   const cuenta = (f: Filtro) => (orders ?? []).filter((o) => enFiltro(o, f)).length;
@@ -273,14 +313,14 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
           {ruta.length > 0 && (
             <>
               <a className={btnWa} href={wa(null, textoRuta(ruta))} target="_blank" rel="noreferrer">
-                Ruta del día por WhatsApp
+                Lista para el repartidor (WhatsApp)
               </a>
               <button
                 type="button"
                 className={btnLine}
                 onClick={async () => flash((await copiar(textoRuta(ruta))) ? "Ruta copiada" : "No se pudo copiar")}
               >
-                Copiar ruta
+                Copiar lista
               </button>
             </>
           )}
@@ -345,7 +385,7 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
       )}
 
       <p className="mt-6 text-xs text-brand-gray">
-        Envío: {formatMXN(SHIPPING_FEE)} en compras menores a {formatMXN(FREE_SHIPPING_FROM)}. Se muestran los últimos 300 pedidos; la lista se
+        Recoger en San Nicolás: gratis. En puntos asociados: {formatMXN(SHIPPING_FEE)} en compras menores a {formatMXN(FREE_SHIPPING_FROM)}. Se muestran los últimos 300 pedidos; la lista se
         actualiza sola cada minuto.
       </p>
     </section>
@@ -375,7 +415,13 @@ function OrderCard({
       ? {
           ...nextBase,
           label:
-            nextBase.to === "en_camino" ? "Listo para recoger" : nextBase.to === "entregado" ? "Ya lo recogió" : nextBase.label,
+            nextBase.to === "en_camino"
+              ? vaAPunto(o)
+                ? "Ya está en el punto"
+                : "Listo para recoger"
+              : nextBase.to === "entregado"
+                ? "Ya lo recogió"
+                : nextBase.label,
         }
       : nextBase;
   const env = envio(o);
@@ -388,12 +434,12 @@ function OrderCard({
             #{folio(o.id)} · {c.name}
           </p>
           <p className="mt-0.5 text-sm text-brand-gray">
-            {fecha(o.created_at)} · {esRecoger(o) ? "Recoge en mostrador" : c.city}
+            {fecha(o.created_at)} · {puntoDe(o) ? `Recoge en ${puntoDe(o)!.lugar}` : c.city}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${pago.cls}`}>{pago.label}</span>
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${ent.cls}`}>{ent.label}</span>
-            {recoger && <span className="rounded-full bg-brand-gold/30 px-2.5 py-0.5 text-xs font-semibold">🏪 Recoger</span>}
+            {recoger && <span className="rounded-full bg-brand-gold/30 px-2.5 py-0.5 text-xs font-semibold">🏪 {puntoDe(o)?.lugar}</span>}
           </div>
         </div>
         <div className="shrink-0 text-right">
@@ -426,9 +472,15 @@ function OrderCard({
           <div className="grid gap-4 sm:grid-cols-2">
             {recoger ? (
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">Recoge en mostrador</h3>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">
+                  Recoge en {puntoDe(o)?.lugar}
+                </h3>
                 <p className="mt-1 font-medium">{c.name}</p>
-                <p className="text-sm text-brand-gray">Mándale la ubicación exacta por WhatsApp cuando esté listo.</p>
+                <p className="text-sm text-brand-gray">
+                  {vaAPunto(o)
+                    ? `El repartidor lo lleva a ${nombrePunto(puntoDe(o)!)}. Marca "Ya está en el punto" cuando llegue y avisa al cliente.`
+                    : "Mándale la ubicación exacta por WhatsApp cuando esté listo."}
+                </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <a className={btnLine} href={`tel:${c.phone}`}>
                     📞 {c.phone}
@@ -523,7 +575,7 @@ function OrderCard({
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">Avisos por WhatsApp</h3>
             <div className="mt-2 flex flex-wrap gap-2">
-              {!recoger && (
+              {(!recoger || vaAPunto(o)) && (
                 <a className={btnWa} href={wa(null, textoRepartidor(o))} target="_blank" rel="noreferrer">
                   Mandar al repartidor
                 </a>
