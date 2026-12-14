@@ -55,9 +55,17 @@ Deno.serve(async (req) => {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "Escribe un correo válido." }, 400);
   if (!Number.isFinite(comision) || comision < 0 || comision > 100) return json({ error: "La comisión debe estar entre 0 y 100." }, 400);
 
+  // El registro público está cerrado (migración 0007): se autoriza este correo
+  // justo antes de crear la cuenta; el trigger borra la autorización al usarla.
+  const { error: e0 } = await admin
+    .from("altas_permitidas")
+    .upsert({ email, creado: new Date().toISOString() });
+  if (e0) return json({ error: "No se pudo autorizar la cuenta. Inténtalo de nuevo." }, 500);
+
   const password = tempPassword();
   const { data: created, error: e1 } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (e1 || !created?.user) {
+    await admin.from("altas_permitidas").delete().eq("email", email);
     const msg = String(e1?.message ?? "");
     return json({ error: /already|registered|exists/i.test(msg) ? "Ese correo ya tiene una cuenta." : "No se pudo crear el usuario." }, 400);
   }

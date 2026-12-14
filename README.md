@@ -92,12 +92,21 @@ Los cambios se ven en la tienda al recargar la página; no hay que volver a publ
 
 - Solo pueden modificar la tienda los usuarios que están en la tabla `admins`. Lo exige la base de datos (RLS), no solo la pantalla: aunque alguien conozca la dirección `/admin`, sin ser administrador no puede cambiar nada.
 - El público solo puede **leer** los productos activos. Los pedidos (con datos personales) solo los ven las funciones del servidor y tú desde Supabase.
-- Conviene apagar los registros públicos: Supabase → Authentication → Sign In / Providers → **Allow new users to sign up** en apagado.
+- **Registro cerrado** (migración `0007_cerrar_registros.sql`): un trigger en `auth.users` rechaza cualquier cuenta nueva que no haya sido autorizada antes en la tabla `altas_permitidas`. Nadie puede crearse una cuenta solo, ni con la API pública. La función `crear-aliado` autoriza el correo del aliado justo antes de crearlo; la autorización dura 10 minutos y se borra al usarse.
+- Opcional (doble candado): Supabase → Authentication → Sign In / Providers → **Allow new users to sign up** en apagado. Los aliados se siguen pudiendo crear desde el panel.
+- Cambia la contraseña de administrador desde /admin → **Cambiar contraseña**. Nunca la compartas por chat.
 - La clave pública de Supabase que está en `src/lib/config.ts` es pública por diseño (`sb_publishable_...`). **Nunca** pongas en el repositorio la clave `service_role` ni el Access Token de Mercado Pago.
 
 ### Agregar otro administrador
 
-1. En Supabase → Authentication → Users → Add user (con **Auto Confirm User** activado).
+1. Como el registro está cerrado, primero autoriza el correo en el editor SQL (vale 10 minutos):
+
+```sql
+insert into public.altas_permitidas (email) values ('otra-persona@correo.com')
+on conflict (email) do update set creado = now();
+```
+
+   Luego, en Supabase → Authentication → Users → Add user (con **Auto Confirm User** activado).
 2. En el editor SQL ejecuta (cambia el correo):
 
 ```sql
