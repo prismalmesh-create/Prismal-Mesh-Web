@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   aab:
@@ -54,3 +54,12 @@ jobs:
           name: prismal-mesh-aab-sin-firmar
           path: prismal-mesh-sin-firmar.aab
           retention-days: 7
+      - name: Publicar el AAB en la rama app-aab (para firmarlo fuera de GitHub)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir salida && cp prismal-mesh-sin-firmar.aab salida/ && cd salida
+          git init -q -b app-aab
+          git -c user.name="github-actions" -c user.email="actions@github.com" add .
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -q -m "AAB sin firmar de ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" app-aab
