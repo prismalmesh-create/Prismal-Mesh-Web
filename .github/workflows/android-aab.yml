@@ -1,0 +1,56 @@
+name: App Android (AAB sin firmar)
+
+# Compila la app de Android (repo prismalmesh-create/Prismal-Mesh-Android) como AAB
+# SIN FIRMAR y lo deja como archivo descargable. La firma se hace fuera de GitHub con la
+# llave de subida de Google Play, para no guardar ninguna clave en este repo (es público).
+# Se ejecuta al cambiar este archivo o el archivo android-version.txt, o a mano (Run workflow).
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-aab.yml"
+      - "android-version.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el proyecto de la app
+        uses: actions/checkout@v4
+        with:
+          repository: prismalmesh-create/Prismal-Mesh-Android
+          ref: main
+          path: app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+      - name: Instalar y sincronizar Capacitor
+        working-directory: app
+        run: |
+          npm ci
+          npx cap sync android
+      - name: Compilar AAB release (sin firmar)
+        working-directory: app/android
+        run: ./gradlew bundleRelease
+      - name: Preparar archivo
+        run: |
+          cp app/android/app/build/outputs/bundle/release/app-release.aab prismal-mesh-sin-firmar.aab
+          ls -l prismal-mesh-sin-firmar.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prismal-mesh-aab-sin-firmar
+          path: prismal-mesh-sin-firmar.aab
+          retention-days: 7
