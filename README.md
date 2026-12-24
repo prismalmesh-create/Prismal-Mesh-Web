@@ -242,3 +242,12 @@ Al subir fotos (admin y aliados) la primera foto (portada) se revisa en el naveg
 - **Obligatorio**: fondo blanco puro (≥97% del borde en blanco). Si no cumple, no deja guardar.
 - **Avisos**: sombras grises, producto muy pequeño o tocando los bordes.
 - **"Blanquear fondo automáticamente"** (activado por defecto): convierte en blanco puro el fondo casi blanco de fotos de celular sin tocar los colores del producto.
+
+## App de Android en Google Play
+
+- Paquete: `com.prismalmesh.tienda` (no se puede cambiar). Nombre en Play: **Prismal Mesh**. El código de la app está en el repo `prismalmesh-create/Prismal-Mesh-Android`.
+- **Compilar:** el workflow `.github/workflows/android-aab.yml` de este repo descarga el repo de Android, compila el AAB **sin firmar** y lo publica en la rama `app-aab` (y como archivo en Actions). Se ejecuta al cambiar `android-version.txt` o a mano con *Run workflow*.
+- **Firmar:** con la llave de subida `prismal-mesh-upload.jks` (alias `prismalmesh`), que Manuel guarda en privado junto con su contraseña. Nunca se sube a GitHub (este repo es público):
+  `jarsigner -keystore prismal-mesh-upload.jks -sigalg SHA256withRSA -digestalg SHA-256 app.aab prismalmesh`
+- Google Play usa *Play App Signing*: si se pierde la llave de subida, se puede pedir a Google que la reemplace.
+- Cada versión nueva necesita subir `versionCode` en `android/app/build.gradle` del repo de Android.
