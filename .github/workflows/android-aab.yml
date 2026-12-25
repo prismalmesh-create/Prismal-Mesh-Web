@@ -1,4 +1,4 @@
-name: App Android (AAB sin firmar)
+name: App Android (AAB sin firmar + APK para instalar)
 
 # Compila la app de Android (repo prismalmesh-create/Prismal-Mesh-Android) como AAB
 # SIN FIRMAR y lo deja como archivo descargable. La firma se hace fuera de GitHub con la
@@ -42,24 +42,27 @@ jobs:
         run: |
           npm ci
           npx cap sync android
-      - name: Compilar AAB release (sin firmar)
+      - name: Compilar AAB release (sin firmar) y APK para instalar directo
         working-directory: app/android
-        run: ./gradlew bundleRelease
+        run: ./gradlew bundleRelease assembleDebug
       - name: Preparar archivo
         run: |
           cp app/android/app/build/outputs/bundle/release/app-release.aab prismal-mesh-sin-firmar.aab
-          ls -l prismal-mesh-sin-firmar.aab
+          cp app/android/app/build/outputs/apk/debug/app-debug.apk prismal-mesh.apk
+          ls -l prismal-mesh-sin-firmar.aab prismal-mesh.apk
       - uses: actions/upload-artifact@v4
         with:
           name: prismal-mesh-aab-sin-firmar
-          path: prismal-mesh-sin-firmar.aab
+          path: |
+            prismal-mesh-sin-firmar.aab
+            prismal-mesh.apk
           retention-days: 7
       - name: Publicar el AAB en la rama app-aab (para firmarlo fuera de GitHub)
         env:
           TOKEN: ${{ github.token }}
         run: |
-          mkdir salida && cp prismal-mesh-sin-firmar.aab salida/ && cd salida
+          mkdir salida && cp prismal-mesh-sin-firmar.aab prismal-mesh.apk salida/ && cd salida
           git init -q -b app-aab
           git -c user.name="github-actions" -c user.email="actions@github.com" add .
-          git -c user.name="github-actions" -c user.email="actions@github.com" commit -q -m "AAB sin firmar de ${GITHUB_SHA::7}"
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -q -m "AAB sin firmar y APK de ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" app-aab

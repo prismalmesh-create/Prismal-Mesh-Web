@@ -247,6 +247,7 @@ Al subir fotos (admin y aliados) la primera foto (portada) se revisa en el naveg
 
 - Paquete: `com.prismalmesh.tienda` (no se puede cambiar). Nombre en Play: **Prismal Mesh**. El código de la app está en el repo `prismalmesh-create/Prismal-Mesh-Android`.
 - **Compilar:** el workflow `.github/workflows/android-aab.yml` de este repo descarga el repo de Android, compila el AAB **sin firmar** y lo publica en la rama `app-aab` (y como archivo en Actions). Se ejecuta al cambiar `android-version.txt` o a mano con *Run workflow*.
+- **APK para instalar directo** (sin Google Play): el mismo workflow genera `prismal-mesh.apk` en la rama `app-aab`. Enlace permanente: https://github.com/prismalmesh-create/Prismal-Mesh-Web/raw/app-aab/prismal-mesh.apk — es una compilación de prueba; para el público, la app va por Google Play.
 - **Firmar:** con la llave de subida `prismal-mesh-upload.jks` (alias `prismalmesh`), que Manuel guarda en privado junto con su contraseña. Nunca se sube a GitHub (este repo es público):
   `jarsigner -keystore prismal-mesh-upload.jks -sigalg SHA256withRSA -digestalg SHA-256 app.aab prismalmesh`
 - Google Play usa *Play App Signing*: si se pierde la llave de subida, se puede pedir a Google que la reemplace.
