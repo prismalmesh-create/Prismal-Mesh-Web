@@ -2,14 +2,14 @@
 project_id = "prismal-mesh-web"
 
 # Estas funciones las llama el navegador del cliente (create-checkout) y
-# Mercado Pago (mp-webhook), ninguno con sesión de Supabase. Sin esto,
+# Openpay (openpay-webhook), ninguno con sesión de Supabase. Sin esto,
 # Supabase exige un JWT y responde 401 sin cabeceras CORS.
-# La seguridad la dan las validaciones internas (firma HMAC en mp-webhook,
+# La seguridad la dan las validaciones internas (HTTP Basic + re-consulta en openpay-webhook,
 # rate limiting y precios desde DB en create-checkout).
 [functions.create-checkout]
 verify_jwt = false
 
-[functions.mp-webhook]
+[functions.openpay-webhook]
 verify_jwt = false
 
 # Solo administradores autenticados (la función además valida contra public.admins).

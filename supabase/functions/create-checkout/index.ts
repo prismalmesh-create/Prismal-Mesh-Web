@@ -1,16 +1,22 @@
-// Supabase Edge Function (Deno): guarda el pedido y crea una preferencia de
-// Mercado Pago (Checkout Pro). Devuelve la URL a la que se envía al cliente.
+// Supabase Edge Function (Deno): guarda el pedido y genera un Botón de pago en
+// Openpay México (POST /v1/{MERCHANT_ID}/checkouts). Devuelve checkout_link al cliente.
 //
-// El navegador solo manda ids, cantidades, datos de contacto y el punto de recogida. Precio, nombre,
-// stock y comisión del aliado se leen de Supabase, así nadie puede alterarlos desde el navegador.
+// El navegador solo manda ids, cantidades, datos de contacto y el punto de recogida.
+// Precio, nombre, stock y comisión del aliado se leen de Supabase, así nadie puede alterarlos.
 //
 // Secretos (se guardan con `supabase secrets set`, nunca en el repositorio):
-//   MP_ACCESS_TOKEN       Access Token de Mercado Pago (de pruebas o de producción)
+//   OPENPAY_MERCHANT_ID   ID de comercio en Openpay (Dashboard -> Credenciales de API)
+//   OPENPAY_PRIVATE_KEY   Llave privada de Openpay (sk_...)
+//   OPENPAY_SANDBOX       "true" para sandbox-api.openpay.mx; "false" o vacío para producción
 //   SITE_URL              URL pública del sitio, sin barra final (ej. https://prismalmesh.com)
 //   TURNSTILE_SECRET_KEY  (Opcional) Clave secreta de Cloudflare Turnstile anti-bots
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY ya existen dentro de las funciones.
 
-const MP_TOKEN = Deno.env.get("MP_ACCESS_TOKEN") ?? "";
+const OPENPAY_MERCHANT_ID = (Deno.env.get("OPENPAY_MERCHANT_ID") ?? "").trim();
+const OPENPAY_PRIVATE_KEY = (Deno.env.get("OPENPAY_PRIVATE_KEY") ?? "").trim();
+const OPENPAY_SANDBOX = (Deno.env.get("OPENPAY_SANDBOX") ?? "").toLowerCase() === "true";
+const OPENPAY_API = OPENPAY_SANDBOX ? "https://sandbox-api.openpay.mx" : "https://api.openpay.mx";
+
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -27,7 +33,7 @@ const PUNTOS: { id: string; activo: boolean; cobra: boolean }[] = [
 const SHIPPING_FEE = 30;
 const FREE_SHIPPING_FROM = 199;
 const MAX_QTY = 10;
-const PREFERENCE_TTL_MS = 48 * 60 * 60 * 1000; // 48 h (compatible con pagos en efectivo OXXO)
+const CHECKOUT_TTL_HOURS = 48; // 48 h (compatible con efectivo Paynet y SPEI)
 
 function allowedOrigin(req: Request, siteOrigin: string): string {
   const reqOrigin = req.headers.get("Origin") ?? "";
@@ -53,10 +59,15 @@ const json = (body: unknown, status: number, origin: string) =>
 
 function normalizeMxPhone(raw: string): string {
   const digits = raw.replace(/\D/g, "");
-  // Aceptar autofill con prefijo internacional +52 o 521 (12/13 dígitos).
   if (digits.length === 12 && digits.startsWith("52")) return digits.slice(2);
   if (digits.length === 13 && digits.startsWith("521")) return digits.slice(3);
   return digits;
+}
+
+function splitName(full: string): { first: string; last: string } {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return { first: parts[0] ?? "Cliente", last: "." };
+  return { first: parts[0].slice(0, 100), last: parts.slice(1).join(" ").slice(0, 100) };
 }
 
 function cleanCustomer(raw: any) {
@@ -77,8 +88,25 @@ function clientIp(req: Request): string {
     req.headers.get("cf-connecting-ip") ??
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     req.headers.get("x-real-ip") ??
-    "unknown"
+    "127.0.0.1"
   );
+}
+
+// Formato requerido por Openpay Botón de pago: "AAAA-MM-DD HH:MM" (hora de Ciudad de México).
+function openpayExpiration(hoursFromNow: number): string {
+  const dt = new Date(Date.now() + hoursFromNow * 3600 * 1000);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Mexico_City",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(dt);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  const hh = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")} ${hh}:${get("minute")}`;
 }
 
 const sb = (path: string, init: RequestInit = {}) =>
@@ -108,7 +136,7 @@ async function checkLimit(key: string, limit: number, windowSeconds: number): Pr
       method: "POST",
       body: JSON.stringify({ p_key: key, p_limit: limit, p_window_seconds: windowSeconds }),
     });
-    if (!res.ok) return true; // No bloquear compras si aún no se aplicó la migración 0008.
+    if (!res.ok) return true;
     const allowed = await safeJson(res);
     return allowed !== false;
   } catch {
@@ -126,7 +154,7 @@ async function verifyTurnstile(token: string, ip: string): Promise<boolean> {
       body: new URLSearchParams({
         secret: TURNSTILE_SECRET,
         response: token,
-        ...(ip !== "unknown" ? { remoteip: ip } : {}),
+        ...(ip !== "127.0.0.1" ? { remoteip: ip } : {}),
       }),
     });
     const data = await safeJson(res);
@@ -137,16 +165,16 @@ async function verifyTurnstile(token: string, ip: string): Promise<boolean> {
 }
 
 Deno.serve(async (req) => {
-  if (!MP_TOKEN || !SITE_URL || !SB_URL || !SB_KEY) {
-    return new Response(JSON.stringify({ error: "Configuración incompleta" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-  const siteOrigin = new URL(SITE_URL).origin;
-  const origin = allowedOrigin(req, siteOrigin);
+  const siteOrigin = SITE_URL ? new URL(SITE_URL).origin : "";
+  const origin = siteOrigin ? allowedOrigin(req, siteOrigin) : "*";
 
-  if (req.method === "OPTIONS") return new Response(null, { headers: cors(origin) });
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: cors(origin) });
+  }
+  if (!OPENPAY_MERCHANT_ID || !OPENPAY_PRIVATE_KEY || !SITE_URL || !SB_URL || !SB_KEY) {
+    console.error("create-checkout: faltan secretos de Openpay o Supabase");
+    return json({ error: "Los pagos aún no están configurados. Inténtalo más tarde." }, 500, origin);
+  }
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405, origin);
 
   let body: any;
@@ -174,7 +202,7 @@ Deno.serve(async (req) => {
 
   // Rate limiting por IP (12/10min) y por teléfono (6/10min) para frenar spam de pedidos.
   const [ipOk, phoneOk] = await Promise.all([
-    ip === "unknown" ? Promise.resolve(true) : checkLimit(`ip:${ip}`, 12, 600),
+    ip === "127.0.0.1" ? Promise.resolve(true) : checkLimit(`ip:${ip}`, 12, 600),
     checkLimit(`phone:${customer.phone}`, 6, 600),
   ]);
   if (!ipOk || !phoneOk) {
@@ -212,7 +240,6 @@ Deno.serve(async (req) => {
     prodRows.map((p: any) => [p.id, p]),
   );
 
-  // Consultar estado activo y comisión de aliados involucrados (para ocultar inactivos y congelar comisión).
   const supplierIds = [...new Set(prodRows.map((p: any) => p.supplier_id).filter((s: unknown): s is string => typeof s === "string" && s.length > 0))];
   const suppliersMap = new Map<string, { id: string; activo: boolean; comision: number }>();
   if (supplierIds.length > 0) {
@@ -227,7 +254,6 @@ Deno.serve(async (req) => {
     }
   }
 
-  // supplier_id + supplier_commission: congelados en la línea del pedido para contabilidad inmutable.
   const lines: {
     id: string;
     name: string;
@@ -276,15 +302,13 @@ Deno.serve(async (req) => {
   }
 
   const subtotal = Math.round(lines.reduce((n, l) => n + l.qty * l.price, 0) * 100) / 100;
-  // El envío no se guarda en "items" (el descuento de stock solo espera productos);
-  // el total del pedido sí lo incluye, y coincide con lo que cobra Mercado Pago.
   const envio = punto.cobra && subtotal < FREE_SHIPPING_FROM ? SHIPPING_FEE : 0;
   const total = Math.round((subtotal + envio) * 100) / 100;
   if (!(total > 0)) {
     return json({ error: "El total del pedido no es válido." }, 400, origin);
   }
 
-  // 1) Guardar el pedido
+  // 1) Guardar el pedido en Supabase
   const orderRes = await sb("orders", {
     method: "POST",
     headers: { Prefer: "return=representation" },
@@ -297,59 +321,56 @@ Deno.serve(async (req) => {
     return json({ error: "No se pudo crear el pedido" }, 502, origin);
   }
 
-  // 2) Crear la preferencia de pago en Mercado Pago (con vigencia de 48h)
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + PREFERENCE_TTL_MS);
+  // 2) Crear Botón de pago en Openpay México (tarjeta + 3DS + efectivo Paynet + SPEI)
+  const folio = orderId.slice(0, 6).toUpperCase();
+  const resumen = lines.map((l) => `${l.qty}x ${l.name}`).join(", ");
+  const description = `Pedido #${folio} · ${resumen}`.slice(0, 250);
+  const { first, last } = splitName(customer.name);
+  const basicAuth = btoa(`${OPENPAY_PRIVATE_KEY}:`);
 
-  let prefRes: Response;
+  let opRes: Response;
   try {
-    prefRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
+    opRes = await fetch(`${OPENPAY_API}/v1/${encodeURIComponent(OPENPAY_MERCHANT_ID)}/checkouts`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${MP_TOKEN}`, "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Basic ${basicAuth}`,
+        "Content-Type": "application/json",
+        "X-Forwarded-For": ip,
+      },
       body: JSON.stringify({
-        items: [
-          ...lines.map((l) => ({
-            id: l.id,
-            title: l.name,
-            quantity: l.qty,
-            unit_price: l.price,
-            currency_id: "MXN",
-          })),
-          ...(envio > 0
-            ? [{ id: "envio", title: "Envío al punto de recogida", quantity: 1, unit_price: envio, currency_id: "MXN" }]
-            : []),
-        ],
-        payer: { name: customer.name, email: customer.email, phone: { number: customer.phone } },
-        back_urls: {
-          success: `${SITE_URL}/gracias/`,
-          pending: `${SITE_URL}/pendiente/`,
-          failure: `${SITE_URL}/cancelado/`,
+        amount: total.toFixed(2),
+        currency: "MXN",
+        description,
+        order_id: orderId,
+        send_email: "false",
+        expiration_date: openpayExpiration(CHECKOUT_TTL_HOURS),
+        customer: {
+          name: first,
+          last_name: last,
+          phone_number: customer.phone,
+          email: customer.email,
         },
-        auto_return: "approved",
-        expires: true,
-        expiration_date_from: now.toISOString(),
-        expiration_date_to: expiresAt.toISOString(),
-        external_reference: orderId,
-        notification_url: `${SB_URL}/functions/v1/mp-webhook`,
+        redirect_url: `${SITE_URL}/gracias/?external_reference=${encodeURIComponent(orderId)}`,
       }),
     });
   } catch (err) {
-    console.error("Error de red hacia Mercado Pago:", err);
+    console.error("Error de red hacia Openpay:", err);
     await sb(`orders?id=eq.${orderId}`, {
       method: "PATCH",
       body: JSON.stringify({ status: "failed", updated_at: new Date().toISOString() }),
     });
-    return json({ error: "No se pudo conectar con Mercado Pago" }, 502, origin);
+    return json({ error: "No se pudo conectar con Openpay" }, 502, origin);
   }
 
-  const pref = await safeJson(prefRes);
-  if (!prefRes.ok || !pref?.init_point) {
-    console.error("Error de Mercado Pago:", prefRes.status, JSON.stringify(pref));
+  const checkout = await safeJson(opRes);
+  if (!opRes.ok || !checkout?.checkout_link) {
+    console.error("Error de Openpay:", opRes.status, JSON.stringify(checkout));
     await sb(`orders?id=eq.${orderId}`, {
       method: "PATCH",
       body: JSON.stringify({ status: "failed", updated_at: new Date().toISOString() }),
     });
-    return json({ error: "No se pudo crear el pago" }, 502, origin);
+    return json({ error: "No se pudo iniciar el pago con Openpay" }, 502, origin);
   }
-  return json({ url: pref.init_point, orderId }, 200, origin);
+
+  return json({ url: checkout.checkout_link, orderId }, 200, origin);
 });

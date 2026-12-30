@@ -117,7 +117,7 @@ export default function AliadosPanel({ sb }: { sb: SupabaseClient }) {
       <p className="mb-4 rounded-xl bg-white p-3 text-sm text-brand-gray">
         Tus aliados entran a <strong className="text-brand-black">prismalmesh.com/proveedor</strong> para subir sus
         productos (se publican al instante). Tú cobras la venta y les pagas el precio menos su comisión. Como no facturan,
-        una comisión menor a ~30% puede dejarte en pérdida (IVA, ISR y Mercado Pago): revísala en la pestaña Precios.
+        una comisión menor a ~30% puede dejarte en pérdida (IVA, ISR y Openpay): revísala en la pestaña Precios.
       </p>
 
       {msg && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{msg}</p>}

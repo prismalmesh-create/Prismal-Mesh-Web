@@ -43,9 +43,9 @@ export function isSafeHttpsUrl(raw: string): boolean {
 }
 
 /**
- * Abre Mercado Pago Checkout Pro.
- * En la app Android usa Chrome Custom Tabs (@capacitor/browser) para soportar 3-D Secure,
- * Google Sign-In y retorno por Android App Links; en web hace redirección normal.
+ * Abre el Botón de pago hospedado de Openpay.
+ * En la app Android usa Chrome Custom Tabs (@capacitor/browser) para soportar 3-D Secure
+ * y retorno por Android App Links; en web hace redirección normal.
  */
 export async function openCheckoutUrl(url: string): Promise<void> {
   if (!isSafeHttpsUrl(url)) {
@@ -85,7 +85,7 @@ export async function shareProduct(opts: { title: string; text: string; url: str
 }
 
 /**
- * Registra el botón físico/gesto Atrás de Android y los Android App Links (retorno desde Mercado Pago).
+ * Registra el botón físico/gesto Atrás de Android y los Android App Links (retorno desde Openpay).
  */
 export function registerNativeLifecycle(onAppPath: (pathAndQuery: string) => void): () => void {
   const cap = getCap();
