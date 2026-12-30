@@ -60,11 +60,11 @@ export const reasons = [
 export const faqs = [
   {
     q: "¿Cómo puedo pagar?",
-    a: "Con Openpay (BBVA): tarjeta de débito o crédito, transferencia SPEI o efectivo en tiendas de conveniencia (Paynet). No necesitas crear ninguna cuenta para pagar.",
+    a: "Con Mercado Pago: tarjeta de débito o crédito, transferencia o efectivo en tiendas de conveniencia. No necesitas tener cuenta de Mercado Pago para pagar con tarjeta.",
   },
   {
     q: "¿Es seguro comprar aquí?",
-    a: "Sí. El pago se procesa directamente en la página segura de Openpay (BBVA); nosotros nunca vemos ni guardamos los datos de tu tarjeta.",
+    a: "Sí. El pago se hace en la página de Mercado Pago; nosotros nunca vemos ni guardamos los datos de tu tarjeta.",
   },
   {
     q: "¿Hacen entregas a domicilio?",
@@ -76,7 +76,7 @@ export const faqs = [
   },
   {
     q: "¿Cómo sé que recibieron mi pedido?",
-    a: "Al terminar el pago ves tu folio en pantalla, recibes tu comprobante de Openpay y por WhatsApp te avisamos cuando tu pedido esté listo para recoger.",
+    a: "Al terminar el pago te llega la confirmación al correo que escribiste. Por WhatsApp te avisamos cuando tu pedido esté listo para recoger.",
   },
   {
     q: "Soy menor de edad, ¿puedo comprar?",

@@ -447,10 +447,10 @@ function OrderCard({
 
   const reviewMsg =
     o.review_reason === "out_of_stock"
-      ? "Pago recibido pero sin stock suficiente al descontar inventario. Verifica existencias o gestiona reembolso en Openpay"
+      ? "Pago recibido pero sin stock suficiente al descontar inventario. Verifica existencias o gestiona reembolso en Mercado Pago"
       : o.review_reason === "currency_mismatch"
-        ? "La moneda del pago no coincide con MXN. Revisa la operación en Openpay"
-        : "El monto o la disponibilidad requieren verificación. Revisa el pago en Openpay";
+        ? "La moneda del pago no coincide con MXN. Revisa la operación en Mercado Pago"
+        : "El monto o la disponibilidad requieren verificación. Revisa el pago en Mercado Pago";
 
   return (
     <li className="overflow-hidden rounded-2xl border border-brand-black/10 bg-white shadow-sm">
@@ -484,7 +484,7 @@ function OrderCard({
           )}
           {o.status === "refunded" && (
             <p className="rounded-lg bg-purple-50 p-3 text-sm text-purple-900">
-              Este pago fue reembolsado o tuvo un contracargo en Openpay{o.mp_payment_id ? ` (operación ${o.mp_payment_id})` : ""}. No entregues el pedido.
+              Este pago fue reembolsado o tuvo un contracargo en Mercado Pago{o.mp_payment_id ? ` (operación ${o.mp_payment_id})` : ""}. No entregues el pedido.
             </p>
           )}
           {(o.status === "pending" || o.status === "failed") && (

@@ -48,14 +48,14 @@ export default function Privacidad() {
       </ul>
       <p className={p}>
         <strong>No recabamos datos de tu tarjeta ni de tu cuenta bancaria.</strong> El pago se hace directamente en
-        Openpay (BBVA); nosotros solo recibimos el resultado (aprobado, pendiente o rechazado) y el número de operación.
+        Mercado Pago; nosotros solo recibimos el resultado (aprobado, pendiente o rechazado) y el número de operación.
         Tampoco pedimos datos personales sensibles.
       </p>
 
       <h2 className={h2}>3. Para qué usamos tus datos</h2>
       <p className={p}>Finalidades necesarias para darte el servicio:</p>
       <ul className={ul}>
-        <li>Registrar tu pedido y procesar el pago con Openpay.</li>
+        <li>Registrar tu pedido y procesar el pago con Mercado Pago.</li>
         <li>Preparar tu pedido y tenerlo listo en el punto de recogida que elegiste.</li>
         <li>Avisarte del estado de tu pedido por correo, llamada o WhatsApp.</li>
         <li>Atender dudas, aclaraciones, cambios y devoluciones.</li>
@@ -70,7 +70,7 @@ export default function Privacidad() {
       <p className={p}>Solo con quien hace falta para cumplir tu pedido:</p>
       <ul className={ul}>
         <li>
-          <strong>Openpay (BBVA)</strong>, para procesar tu pago (con tu nombre, correo, teléfono e importe).
+          <strong>Mercado Pago</strong>, para procesar tu pago (con tu nombre, correo, teléfono e importe).
         </li>
         <li>
           <strong>Los negocios asociados que funcionan como punto de recogida y la persona que les lleva los

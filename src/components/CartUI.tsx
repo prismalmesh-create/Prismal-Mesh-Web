@@ -42,7 +42,7 @@ const TOP: FieldDef[] = [
     autoComplete: "email",
     inputMode: "email",
     maxLength: 120,
-    hint: "Para identificar tu compra y tu comprobante de pago de Openpay.",
+    hint: "Para identificar tu compra y tu comprobante de Mercado Pago.",
   },
   {
     key: "phone",
@@ -311,7 +311,7 @@ export function CartDrawer() {
       setStatus("idle");
     } catch (err) {
       console.error("Pago: URL inválida o fallo al abrir navegador", err);
-      setError("No pudimos abrir la ventana de Openpay. Inténtalo de nuevo.");
+      setError("No pudimos abrir la ventana de Mercado Pago. Inténtalo de nuevo.");
       setStatus("error");
     }
   }
@@ -356,7 +356,7 @@ export function CartDrawer() {
             <p className="text-xs text-brand-gray">
               {step === "cart"
                 ? `${count} ${count === 1 ? "producto" : "productos"}`
-                : "Paso 2 de 2 · después pagas en Openpay"}
+                : "Paso 2 de 2 · después pagas en Mercado Pago"}
             </p>
           </div>
           <button
@@ -560,7 +560,7 @@ export function CartDrawer() {
                     disabled={status === "loading" || !punto}
                     className="h-14 flex-1 rounded-full bg-brand-black text-lg font-medium text-brand-ivory transition-colors hover:bg-brand-goldDark disabled:opacity-60"
                   >
-                    {status === "loading" ? "Abriendo el pago…" : "Pagar con Openpay"}
+                    {status === "loading" ? "Abriendo el pago…" : "Pagar con Mercado Pago"}
                   </button>
                 </div>
               )}
