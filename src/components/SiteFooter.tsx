@@ -31,7 +31,7 @@ export default function SiteFooter() {
             {CONTACT_EMAIL}
           </a>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-brand-ivory/70">
-            Recoge tu pedido en {LUGARES_TEXTO}, {ESTADO}.
+            Recoge tu pedido en nuestros puntos de recolección ({LUGARES_TEXTO}, {ESTADO}).
           </p>
         </div>
       </div>

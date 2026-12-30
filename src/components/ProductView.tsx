@@ -111,7 +111,7 @@ function Detail() {
           <li className="flex items-start gap-3">
             <IconStore className="h-6 w-6 shrink-0 text-brand-gold" />
             <span>
-              Recógelo en <strong className="text-brand-goldLight">{LUGARES_TEXTO}</strong>.{" "}
+              Recógelo en uno de nuestros <strong className="text-brand-goldLight">puntos de recolección</strong> ({LUGARES_TEXTO}).{" "}
               {hayCostoRecogida ? (
                 <>
                   En San Nicolás siempre es gratis; en los demás puntos, <strong className="text-brand-goldLight">gratis desde {formatMXN(FREE_SHIPPING_FROM)}</strong>.

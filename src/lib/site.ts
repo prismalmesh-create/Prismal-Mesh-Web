@@ -68,7 +68,7 @@ export const faqs = [
   },
   {
     q: "¿Hacen entregas a domicilio?",
-    a: `Por ahora no: compras en línea y recoges tu pedido en uno de nuestros puntos (${LUGARES_TEXTO}). ${
+    a: `Por ahora no: compras en línea y recoges tu pedido en uno de nuestros puntos de recolección (${LUGARES_TEXTO}). ${
       hayCostoRecogida
         ? `En San Nicolás siempre es gratis; en los demás puntos es gratis en compras desde $${FREE_SHIPPING_FROM} y, si no, cuesta $${SHIPPING_FEE}.`
         : "Recoger no tiene costo."
