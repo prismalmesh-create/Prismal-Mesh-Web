@@ -48,7 +48,7 @@ export default function SiteHeader() {
       (href === "/tienda/" && pathname.startsWith("/producto"));
 
   return (
-    <header className="sticky top-0 z-30 border-b border-brand-gold/20 bg-brand-black/90 pt-[env(safe-area-inset-top)] backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-brand-gold/20 bg-brand-black/90 pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] backdrop-blur">
       {/* Aviso: lo más importante para decidir comprar, siempre visible. */}
       <p className="bg-brand-gold px-4 py-1.5 text-center text-xs font-semibold text-brand-black sm:text-sm">
         🏪 Compra en línea y recoge en puntos de recolección

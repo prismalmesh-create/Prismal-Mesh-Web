@@ -47,7 +47,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Navegación principal"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-gold/25 bg-brand-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-gold/25 bg-brand-black/95 pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))] backdrop-blur md:hidden"
     >
       <div className="mx-auto flex h-16 max-w-lg items-stretch">
         {link("/", "Inicio", IconHome)}

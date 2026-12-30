@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /proveedor/
+Disallow: /gracias/
+Disallow: /pendiente/
+Disallow: /cancelado/
+
+Sitemap: https://prismalmesh.com/sitemap.xml

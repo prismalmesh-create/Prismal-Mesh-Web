@@ -110,7 +110,7 @@ function Tabla({ d, titulo }: { d: ReturnType<typeof desglose>; titulo: string }
     { t: "Precio de venta", v: d.precio, fuerte: true },
     { t: "IVA que pagas al SAT", v: -d.iva },
     { t: "ISR", v: -d.isr },
-    { t: "Mercado Pago (con IVA)", v: -d.mp },
+    { t: "Openpay (con IVA)", v: -d.mp },
     { t: "Pago al proveedor", v: -d.proveedor },
   ];
   const pierde = d.ganancia < 0;
@@ -142,8 +142,8 @@ export default function PriceCalc() {
     facturaProveedor: false,
     cobraIVA: true,
     isr: 2.5,
-    mpPct: 3.19,
-    mpFijo: 4,
+    mpPct: 2.9,
+    mpFijo: 2.5,
   });
   const [propuesto, setPropuesto] = useState(0);
   const set = <K extends keyof Params>(k: K) => (v: Params[K]) => setP((x) => ({ ...x, [k]: v }));
@@ -183,8 +183,8 @@ export default function PriceCalc() {
             onChange={set("isr")}
             hint="2.5% = retención de plataformas para venta de bienes. Confirma con tu contador cómo declarar las ventas de tu propia página."
           />
-          <Num label="Mercado Pago" suffix="%" step={0.01} value={p.mpPct} onChange={set("mpPct")} hint="Dinero en 7 días (3.19%). Al instante es 3.49%; en 30 días, 2.95%." />
-          <Num label="Cargo fijo Mercado Pago" prefix="$" step={0.5} value={p.mpFijo} onChange={set("mpFijo")} />
+          <Num label="Openpay" suffix="%" step={0.01} value={p.mpPct} onChange={set("mpPct")} hint="Tarifa base tarjeta en Openpay México (2.9% + $2.50 + IVA). Ajusta según tu convenio." />
+          <Num label="Cargo fijo Openpay" prefix="$" step={0.5} value={p.mpFijo} onChange={set("mpFijo")} />
         </div>
       </details>
 
@@ -204,7 +204,7 @@ export default function PriceCalc() {
 
       <p className="mt-4 text-xs leading-relaxed text-brand-gray">
         Estimación para decidir precios, no un cálculo fiscal oficial. No incluye el costo del punto de recogida ni el
-        empaque. La comisión de Mercado Pago se toma completa con su IVA (si te la facturan, podrías acreditar ese IVA y
+        empaque. La comisión de Openpay se toma completa con su IVA (si te la facturan, podrías acreditar ese IVA y
         ganar un poco más).
       </p>
     </section>

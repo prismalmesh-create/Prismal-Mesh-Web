@@ -22,6 +22,15 @@ function Catalog() {
   const inputRef = useRef<HTMLInputElement>(null);
   const { products, status } = useCatalog();
 
+  // Sincroniza categoría cuando cambia el enlace (p. ej. al cambiar de categoría desde otra ruta).
+  useEffect(() => {
+    if (initial && categories.some((c) => c.id === initial)) {
+      setCat(initial as Category);
+    } else if (!qParam) {
+      setCat(undefined);
+    }
+  }, [initial, qParam]);
+
   // Búsqueda hecha desde la barra superior (computadora).
   useEffect(() => {
     if (qParam) {

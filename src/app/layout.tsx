@@ -3,6 +3,7 @@ import "./globals.css";
 import { CartProvider } from "@/components/CartProvider";
 import { CatalogProvider } from "@/components/CatalogProvider";
 import { AddedToast, CartDrawer } from "@/components/CartUI";
+import NativeBridge from "@/components/NativeBridge";
 
 const DESCRIPTION =
   "Tienda en línea con productos seleccionados de tecnología, belleza y estilo de vida para tu día a día.";
@@ -48,6 +49,7 @@ export default function RootLayout({
       <body>
         <CatalogProvider>
           <CartProvider>
+            <NativeBridge />
             {children}
             <CartDrawer />
             <AddedToast />

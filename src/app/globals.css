@@ -37,32 +37,9 @@ body {
   outline-offset: 3px;
 }
 
-/* La malla: cada triángulo aparece desde el centro, una sola vez al cargar. */
-.mesh {
-  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, #000 45%, transparent 78%);
-  mask-image: radial-gradient(ellipse at 50% 50%, #000 45%, transparent 78%);
-}
-
-.tri {
-  opacity: var(--o);
-  animation: tri-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-}
-
-@keyframes tri-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: var(--o);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-  .tri {
-    animation: none;
   }
 }
 

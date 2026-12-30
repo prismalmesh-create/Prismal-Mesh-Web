@@ -1,23 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCart } from "@/components/CartProvider";
 import { useCatalog } from "@/components/CatalogProvider";
 import Gallery from "@/components/Gallery";
 import ProductGrid from "@/components/ProductGrid";
 import { parseDescripcion } from "@/lib/descripcion";
+import { shareProduct } from "@/lib/native";
 import { CATEGORY_LABEL, FREE_SHIPPING_FROM, formatMXN, type Category } from "@/lib/products";
-import { IconBack, IconPlus, IconShield, IconStore } from "@/components/Icons";
+import { IconBack, IconPlus, IconShare, IconShield, IconStore } from "@/components/Icons";
 import { LUGARES_TEXTO, hayCostoRecogida } from "@/lib/puntos";
 
 function Detail() {
   const id = useSearchParams().get("id");
   const { add, items } = useCart();
   const { products, status, reload } = useCatalog();
+  const [shareNote, setShareNote] = useState("");
   const product = products.find((p) => p.id === id);
   const index = Math.max(0, products.findIndex((p) => p.id === id));
+
+  useEffect(() => {
+    if (product) document.title = `${product.name} | Prismal Mesh`;
+  }, [product]);
 
   if (status === "loading") {
     return (
@@ -52,6 +58,21 @@ function Detail() {
   const inCart = items.find((it) => it.product.id === product.id)?.qty ?? 0;
   const label = soldOut ? "Agotado" : inCart > 0 ? `Agregar otro (${inCart} en carrito)` : "Agregar al carrito";
   const { promo, intro, puntos } = parseDescripcion(product.description);
+  const shareUrl = `https://prismalmesh.com/producto/?id=${encodeURIComponent(product.id)}`;
+
+  async function onShare() {
+    if (!product) return;
+    const result = await shareProduct({
+      title: product.name,
+      text: `${product.name} · ${formatMXN(product.price)} en Prismal Mesh`,
+      url: shareUrl,
+    });
+    if (result === "copied") {
+      setShareNote("Enlace copiado");
+      setTimeout(() => setShareNote(""), 2500);
+    }
+  }
+
   return (
     <>
     <div className="grid gap-6 md:grid-cols-[1.1fr_1fr] md:gap-14">
@@ -59,12 +80,23 @@ function Detail() {
         <Gallery images={product.images} name={product.name} seed={index} />
       </div>
       <div>
-        <Link
-          href={`/tienda/?categoria=${product.category}`}
-          className="inline-flex min-h-9 items-center rounded-full border border-brand-gold/40 px-3 text-xs text-brand-goldLight hover:border-brand-goldLight"
-        >
-          {CATEGORY_LABEL[product.category as Category] ?? product.category}
-        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href={`/tienda/?categoria=${product.category}`}
+            className="inline-flex min-h-9 items-center rounded-full border border-brand-gold/40 px-3 text-xs text-brand-goldLight hover:border-brand-goldLight"
+          >
+            {CATEGORY_LABEL[product.category as Category] ?? product.category}
+          </Link>
+          <button
+            type="button"
+            onClick={() => void onShare()}
+            aria-label={`Compartir ${product.name}`}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-brand-gold/35 px-3.5 text-xs font-medium text-brand-ivory/85 hover:border-brand-goldLight hover:text-brand-goldLight"
+          >
+            <IconShare className="h-4 w-4" />
+            {shareNote || "Compartir"}
+          </button>
+        </div>
         <h1 className="mt-4 font-display text-3xl leading-tight sm:text-4xl">{product.name}</h1>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <p className="font-display text-4xl text-brand-goldLight">{formatMXN(product.price)}</p>
@@ -124,12 +156,12 @@ function Detail() {
           </li>
           <li className="flex items-start gap-3">
             <IconShield className="h-6 w-6 shrink-0 text-brand-gold" />
-            <span>Pago seguro con Mercado Pago: tarjeta, transferencia o efectivo.</span>
+            <span>Pago seguro con Openpay: tarjeta, transferencia o efectivo.</span>
           </li>
         </ul>
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-brand-gold/25 bg-brand-black/95 px-4 py-3 backdrop-blur md:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] z-20 border-t border-brand-gold/25 bg-brand-black/95 px-4 py-3 backdrop-blur md:hidden">
         <div className="mx-auto flex max-w-lg items-center gap-3">
           <div className="min-w-0">
             <p className="font-display text-2xl leading-none text-brand-goldLight">{formatMXN(product.price)}</p>

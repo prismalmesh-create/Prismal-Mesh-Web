@@ -45,20 +45,32 @@ function blanquear(ctx: CanvasRenderingContext2D, w: number, h: number) {
 // Reduce la foto (máx. 1400 px, JPG). Con blanquear=true limpia el fondo casi blanco.
 export async function prepararFoto(file: Blob, opts: { blanquear: boolean; max?: number }): Promise<Blob> {
   const bmp = await createImageBitmap(file);
-  const { c, ctx } = canvasDe(bmp, opts.max ?? 1400);
-  if (opts.blanquear) blanquear(ctx, c.width, c.height);
-  return new Promise((resolve, reject) =>
-    c.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/jpeg", 0.88)
-  );
+  try {
+    const { c, ctx } = canvasDe(bmp, opts.max ?? 1400);
+    if (opts.blanquear) blanquear(ctx, c.width, c.height);
+    return await new Promise<Blob>((resolve, reject) =>
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/jpeg", 0.88)
+    );
+  } finally {
+    bmp.close();
+  }
 }
 
 // Revisa si una foto sirve como portada.
 export async function revisarPortada(src: Blob | string): Promise<Revision> {
   const blob = typeof src === "string" ? await (await fetch(src, { mode: "cors" })).blob() : src;
   const bmp = await createImageBitmap(blob);
-  const { c, ctx } = canvasDe(bmp, 240);
-  const w = c.width, h = c.height;
-  const d = ctx.getImageData(0, 0, w, h).data;
+  let w = 0;
+  let h = 0;
+  let d: Uint8ClampedArray;
+  try {
+    const { c, ctx } = canvasDe(bmp, 240);
+    w = c.width;
+    h = c.height;
+    d = ctx.getImageData(0, 0, w, h).data;
+  } finally {
+    bmp.close();
+  }
   const banda = Math.max(2, Math.round(Math.min(w, h) * 0.05));
 
   let borde = 0, bordeBlanco = 0, sombra = 0, total = 0;

@@ -5,7 +5,10 @@ import { useCart } from "./CartProvider";
 import { useCatalog } from "./CatalogProvider";
 import { CATEGORY_LABEL, formatMXN, type Category, type Product } from "@/lib/products";
 import { resumen } from "@/lib/descripcion";
+import { normalizar } from "@/lib/text";
 import { IconPlus } from "./Icons";
+
+export { normalizar };
 
 // Imagen provisional para los productos que todavía no tienen foto: la marca de Prismal Mesh.
 export function Art({ seed }: { seed: number }) {
@@ -17,9 +20,6 @@ export function Art({ seed }: { seed: number }) {
     </div>
   );
 }
-
-// Quita acentos y mayúsculas para que "bocina" encuentre "Bocína" y viceversa.
-export const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export type Orden = "recomendados" | "precio-asc" | "precio-desc";
 

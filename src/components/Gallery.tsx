@@ -32,11 +32,18 @@ export default function Gallery({ images, name, seed }: { images: string[]; name
       if (e.key === "ArrowRight") go(1);
       if (e.key === "ArrowLeft") go(-1);
     };
+    const onBack = (e: Event) => {
+      e.preventDefault();
+      setZoom(false);
+    };
     window.addEventListener("keydown", onKey);
+    window.addEventListener("prismal:back", onBack);
+    const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      window.removeEventListener("prismal:back", onBack);
+      document.body.style.overflow = prev;
     };
   }, [zoom, go]);
 

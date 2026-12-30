@@ -7,6 +7,8 @@ import { useCatalog } from "./CatalogProvider";
 import type { Product } from "@/lib/products";
 import { FREE_SHIPPING_FROM, MAX_QTY, formatMXN } from "@/lib/products";
 import { costoPunto, costoTexto, hayCostoRecogida, puntoPorId, puntosActivos } from "@/lib/puntos";
+import { openCheckoutUrl } from "@/lib/native";
+import { isValidMxPhone, normalizeMxPhone } from "@/lib/text";
 import { IconCart, IconCheck, IconClose, IconMinus, IconPlus, IconTrash } from "./Icons";
 
 const CHECKOUT_URL = process.env.NEXT_PUBLIC_CHECKOUT_URL;
@@ -25,16 +27,32 @@ type FieldDef = {
   label: string;
   type?: string;
   autoComplete?: string;
-  pattern?: string;
+  maxLength?: number;
   inputMode?: "numeric" | "tel" | "email" | "text";
   required?: boolean;
   hint?: string;
 };
 
 const TOP: FieldDef[] = [
-  { key: "name", label: "Nombre completo", autoComplete: "name" },
-  { key: "email", label: "Correo electrónico", type: "email", autoComplete: "email", inputMode: "email", hint: "Ahí te llega la confirmación de tu compra." },
-  { key: "phone", label: "Teléfono (10 dígitos)", type: "tel", autoComplete: "tel-national", pattern: "[0-9]{10}", inputMode: "numeric", hint: "Te avisamos por WhatsApp cuando tu pedido esté listo para recoger." },
+  { key: "name", label: "Nombre completo", autoComplete: "name", maxLength: 100 },
+  {
+    key: "email",
+    label: "Correo electrónico",
+    type: "email",
+    autoComplete: "email",
+    inputMode: "email",
+    maxLength: 120,
+    hint: "Para identificar tu compra y tu comprobante de pago de Openpay.",
+  },
+  {
+    key: "phone",
+    label: "Teléfono (10 dígitos)",
+    type: "tel",
+    autoComplete: "tel",
+    inputMode: "tel",
+    maxLength: 24,
+    hint: "Te avisamos por WhatsApp cuando tu pedido esté listo para recoger.",
+  },
 ];
 
 // Botón del carrito para la barra superior (computadora y tableta).
@@ -75,7 +93,7 @@ export function AddedToast() {
     <div
       key={added.key}
       role="status"
-      className="toast-in fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-2xl border border-brand-gold/40 bg-[#1b1b1f]/95 p-3 shadow-2xl backdrop-blur md:bottom-6 md:right-6 md:left-auto md:mx-0 md:w-96"
+      className="toast-in fixed inset-x-3 bottom-[calc(8.75rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] z-40 mx-auto max-w-md rounded-2xl border border-brand-gold/40 bg-[#1b1b1f]/95 p-3 shadow-2xl backdrop-blur md:bottom-6 md:right-6 md:left-auto md:mx-0 md:w-96"
     >
       <div className="flex items-center gap-3">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white">
@@ -211,7 +229,11 @@ export function CartDrawer() {
   }, [open, setOpen]);
 
   useEffect(() => {
-    if (!open) setStep("cart");
+    if (!open) {
+      setStep("cart");
+      setStatus("idle");
+      setError("");
+    }
   }, [open]);
 
   useEffect(() => {
@@ -220,29 +242,50 @@ export function CartDrawer() {
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
+    setStatus("idle");
+    setError("");
   }, [step]);
 
   async function checkout(e: React.FormEvent) {
     e.preventDefault();
     if (!CHECKOUT_URL) return;
+    if (!isValidMxPhone(customer.phone)) {
+      setError("Escribe un teléfono válido de 10 dígitos (puedes incluir +52 o espacios).");
+      setStatus("error");
+      return;
+    }
     setStatus("loading");
     setError("");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20_000);
     let res: Response;
     try {
       res = await fetch(CHECKOUT_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           items: items.map((i) => ({ id: i.product.id, qty: i.qty })),
-          customer,
+          customer: {
+            ...customer,
+            name: customer.name.trim(),
+            email: customer.email.trim().toLowerCase(),
+            phone: normalizeMxPhone(customer.phone),
+          },
         }),
       });
     } catch (err) {
-      // Error de red, URL incorrecta o bloqueo CORS: el detalle sale en la consola (F12).
+      const timedOut = err instanceof DOMException && err.name === "AbortError";
       console.error("Pago: no se pudo conectar con", CHECKOUT_URL, err);
-      setError("No pudimos conectar con el servidor de pagos. Revisa tu internet e inténtalo de nuevo.");
+      setError(
+        timedOut
+          ? "El servidor de pagos tardó demasiado en responder. Inténtalo de nuevo."
+          : "No pudimos conectar con el servidor de pagos. Revisa tu internet e inténtalo de nuevo."
+      );
       setStatus("error");
       return;
+    } finally {
+      clearTimeout(timer);
     }
 
     let data: { url?: string; error?: string } = {};
@@ -255,35 +298,51 @@ export function CartDrawer() {
     if (!res.ok || !data.url) {
       console.error("Pago: el servidor respondió", res.status, data);
       setError(
-        res.status === 400 && data.error
+        (res.status === 400 || res.status === 429 || res.status === 403) && data.error
           ? data.error
           : `No pudimos abrir el pago (código ${res.status}). Inténtalo de nuevo.`
       );
       setStatus("error");
       return;
     }
-    window.location.href = data.url;
+    try {
+      await openCheckoutUrl(data.url);
+      // En Android con Chrome Custom Tabs la vista sigue montada en segundo plano: reactivar el botón si el usuario regresa sin pagar.
+      setStatus("idle");
+    } catch (err) {
+      console.error("Pago: URL inválida o fallo al abrir navegador", err);
+      setError("No pudimos abrir la ventana de Openpay. Inténtalo de nuevo.");
+      setStatus("error");
+    }
   }
 
   const punto = puntoPorId(customer.punto);
   const envio = costoPunto(punto, total);
 
-  const renderField = (f: FieldDef) => (
-    <label key={f.key} className="col-span-2 block text-sm">
-      <span className="font-medium text-brand-black/80">{f.label}</span>
-      <input
-        type={f.type ?? "text"}
-        required={f.required ?? true}
-        pattern={f.pattern}
-        inputMode={f.inputMode}
-        autoComplete={f.autoComplete}
-        value={customer[f.key]}
-        onChange={(e) => setCustomer((c) => ({ ...c, [f.key]: e.target.value }))}
-        className="field mt-1"
-      />
-      {f.hint && <span className="mt-1 block text-xs text-brand-gray">{f.hint}</span>}
-    </label>
-  );
+  const renderField = (f: FieldDef) => {
+    const hintId = f.hint ? `cart-hint-${f.key}` : undefined;
+    return (
+      <label key={f.key} className="col-span-2 block text-sm">
+        <span className="font-medium text-brand-black/80">{f.label}</span>
+        <input
+          type={f.type ?? "text"}
+          required={f.required ?? true}
+          maxLength={f.maxLength}
+          inputMode={f.inputMode}
+          autoComplete={f.autoComplete}
+          aria-describedby={hintId}
+          value={customer[f.key]}
+          onChange={(e) => setCustomer((c) => ({ ...c, [f.key]: e.target.value }))}
+          className="field mt-1"
+        />
+        {f.hint && (
+          <span id={hintId} className="mt-1 block text-xs text-brand-gray">
+            {f.hint}
+          </span>
+        )}
+      </label>
+    );
+  };
 
   if (!open) return null;
 
@@ -291,13 +350,13 @@ export function CartDrawer() {
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Carrito de compras">
       <div className="fade-in absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
       <aside className="drawer-in relative flex h-full w-full max-w-md flex-col bg-brand-ivory text-brand-black shadow-2xl">
-        <div className="flex items-center justify-between gap-3 border-b border-brand-black/10 px-5 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+        <div className="flex items-center justify-between gap-3 border-b border-brand-black/10 px-5 pb-3 pt-[calc(0.75rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))]">
           <div>
             <h2 className="font-display text-2xl">{step === "cart" ? "Tu carrito" : "Datos de entrega"}</h2>
             <p className="text-xs text-brand-gray">
               {step === "cart"
                 ? `${count} ${count === 1 ? "producto" : "productos"}`
-                : "Paso 2 de 2 · después pagas en Mercado Pago"}
+                : "Paso 2 de 2 · después pagas en Openpay"}
             </p>
           </div>
           <button
@@ -400,16 +459,20 @@ export function CartDrawer() {
                           const on = customer.punto === pt.id;
                           const costo = costoPunto(pt, total);
                           return (
-                            <button
+                            <label
                               key={pt.id}
-                              type="button"
-                              role="radio"
-                              aria-checked={on}
-                              onClick={() => setCustomer((c) => ({ ...c, punto: pt.id }))}
-                              className={`flex min-h-14 items-center gap-3 rounded-xl border px-4 py-2 text-left transition-colors ${
+                              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 py-2 text-left transition-colors ${
                                 on ? "border-brand-goldDark bg-brand-gold/15" : "border-brand-black/20 bg-white"
                               }`}
                             >
+                              <input
+                                type="radio"
+                                name="punto-recogida"
+                                value={pt.id}
+                                checked={on}
+                                onChange={() => setCustomer((c) => ({ ...c, punto: pt.id }))}
+                                className="sr-only"
+                              />
                               <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-brand-goldDark" : "border-brand-black/30"}`}>
                                 {on && <span className="h-2.5 w-2.5 rounded-full bg-brand-goldDark" />}
                               </span>
@@ -420,7 +483,7 @@ export function CartDrawer() {
                               <span className={`shrink-0 text-sm font-semibold ${costo === 0 ? "text-green-800" : ""}`}>
                                 {costo === 0 ? "Gratis" : formatMXN(costo)}
                               </span>
-                            </button>
+                            </label>
                           );
                         })}
                       </div>
@@ -455,7 +518,7 @@ export function CartDrawer() {
               )}
             </div>
 
-            <div className="border-t border-brand-black/10 bg-brand-ivory px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.25)]">
+            <div className="border-t border-brand-black/10 bg-brand-ivory px-5 pb-[calc(1rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] pt-4 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.25)]">
               <div className="space-y-1 text-sm text-brand-gray">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
@@ -497,7 +560,7 @@ export function CartDrawer() {
                     disabled={status === "loading" || !punto}
                     className="h-14 flex-1 rounded-full bg-brand-black text-lg font-medium text-brand-ivory transition-colors hover:bg-brand-goldDark disabled:opacity-60"
                   >
-                    {status === "loading" ? "Abriendo el pago…" : "Pagar con Mercado Pago"}
+                    {status === "loading" ? "Abriendo el pago…" : "Pagar con Openpay"}
                   </button>
                 </div>
               )}

@@ -24,7 +24,7 @@ const cards: { Icon: typeof IconMail; title: string; text: string; href?: string
       .filter(Boolean)
       .join(". ") + ".",
   })),
-  { Icon: IconShield, title: "Pago seguro", text: "Con Mercado Pago: tarjeta, transferencia o efectivo." },
+  { Icon: IconShield, title: "Pago seguro", text: "Con Openpay: tarjeta, transferencia o efectivo." },
 ];
 
 export default function Contacto() {

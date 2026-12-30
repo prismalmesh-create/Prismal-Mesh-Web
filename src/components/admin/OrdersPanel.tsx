@@ -29,6 +29,7 @@ export type Order = {
   id: string;
   created_at: string;
   status: string; // pago: pending | paid | failed | refunded | review
+  review_reason?: string | null; // amount_mismatch | currency_mismatch | out_of_stock
   total: number;
   items: Item[];
   customer: Customer;
@@ -82,7 +83,7 @@ const enFiltro = (o: Order, f: Filtro) => {
     case "entregados":
       return o.delivery_status === "entregado";
     case "problemas":
-      return o.status === "review" || o.delivery_status === "no_entregado";
+      return o.status === "review" || o.status === "refunded" || o.delivery_status === "no_entregado";
     case "sin_pagar":
       return o.status === "pending" || o.status === "failed";
     default:
@@ -209,6 +210,7 @@ const toOrder = (r: Record<string, unknown>): Order => ({
   id: String(r.id),
   created_at: String(r.created_at),
   status: String(r.status),
+  review_reason: (r.review_reason as string) ?? null,
   total: Number(r.total),
   items: Array.isArray(r.items) ? (r.items as Item[]) : [],
   customer: (r.customer ?? {}) as Customer,
@@ -239,18 +241,26 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
   const [aviso, setAviso] = useState("");
 
   const load = useCallback(async () => {
-    const { data, error } = await sb
+    const baseCols = "id,created_at,status,total,items,customer,mp_payment_id,delivery_status,delivery_notes,delivered_at";
+    const first = await sb
       .from("orders")
-      .select("id,created_at,status,total,items,customer,mp_payment_id,delivery_status,delivery_notes,delivered_at")
+      .select(`${baseCols},review_reason`)
       .order("created_at", { ascending: false })
       .limit(300);
-    if (error) {
-      console.error(error);
+    let data: unknown[] | null = first.data as unknown[] | null;
+    let queryError = first.error;
+    if (queryError?.code === "42703") {
+      const fallback = await sb.from("orders").select(baseCols).order("created_at", { ascending: false }).limit(300);
+      data = fallback.data as unknown[] | null;
+      queryError = fallback.error;
+    }
+    if (queryError) {
+      console.error(queryError);
       setError("No se pudieron cargar los pedidos.");
       return;
     }
     setError("");
-    setOrders((data ?? []).map(toOrder));
+    setOrders(((data ?? []) as Record<string, unknown>[]).map(toOrder));
   }, [sb]);
 
   // Carga al abrir y se actualiza sola cada minuto.
@@ -405,6 +415,15 @@ function OrderCard({
 }) {
   const [open, setOpen] = useState(ACTIVOS.includes(o.delivery_status) && o.status === "paid");
   const [notes, setNotes] = useState(o.delivery_notes ?? "");
+  const [lastSyncedNotes, setLastSyncedNotes] = useState(o.delivery_notes ?? "");
+  useEffect(() => {
+    const incoming = o.delivery_notes ?? "";
+    if (incoming !== lastSyncedNotes) {
+      if (notes === lastSyncedNotes) setNotes(incoming);
+      setLastSyncedNotes(incoming);
+    }
+  }, [o.delivery_notes, lastSyncedNotes, notes]);
+
   const c = o.customer;
   const pago = PAGO[o.status] ?? { label: o.status, cls: "bg-brand-black/10" };
   const ent = { ...ENTREGA[o.delivery_status], label: etiqueta(o, o.delivery_status) };
@@ -425,6 +444,13 @@ function OrderCard({
         }
       : nextBase;
   const env = envio(o);
+
+  const reviewMsg =
+    o.review_reason === "out_of_stock"
+      ? "Pago recibido pero sin stock suficiente al descontar inventario. Verifica existencias o gestiona reembolso en Openpay"
+      : o.review_reason === "currency_mismatch"
+        ? "La moneda del pago no coincide con MXN. Revisa la operación en Openpay"
+        : "El monto o la disponibilidad requieren verificación. Revisa el pago en Openpay";
 
   return (
     <li className="overflow-hidden rounded-2xl border border-brand-black/10 bg-white shadow-sm">
@@ -452,7 +478,13 @@ function OrderCard({
         <div className="space-y-4 border-t border-brand-black/10 p-4">
           {o.status === "review" && (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-              El monto pagado no coincide con el pedido. Revisa el pago en Mercado Pago{o.mp_payment_id ? ` (operación ${o.mp_payment_id})` : ""} antes de entregar.
+              {reviewMsg}
+              {o.mp_payment_id ? ` (operación ${o.mp_payment_id})` : ""} antes de entregar.
+            </p>
+          )}
+          {o.status === "refunded" && (
+            <p className="rounded-lg bg-purple-50 p-3 text-sm text-purple-900">
+              Este pago fue reembolsado o tuvo un contracargo en Openpay{o.mp_payment_id ? ` (operación ${o.mp_payment_id})` : ""}. No entregues el pedido.
             </p>
           )}
           {(o.status === "pending" || o.status === "failed") && (

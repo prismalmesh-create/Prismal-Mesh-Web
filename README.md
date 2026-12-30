@@ -243,13 +243,35 @@ Al subir fotos (admin y aliados) la primera foto (portada) se revisa en el naveg
 - **Avisos**: sombras grises, producto muy pequeño o tocando los bordes.
 - **"Blanquear fondo automáticamente"** (activado por defecto): convierte en blanco puro el fondo casi blanco de fotos de celular sin tocar los colores del producto.
 
+## Endurecimiento de producción y pagos con Openpay (migraciones `0008` y `0009`)
+
+- **Migración `0008_hardening_payments_suppliers.sql`**: agrega `GRANT` faltantes a `service_role`, valida `price > 0`, categorías y URLs de fotos de aliados, oculta productos de aliados desactivados, liquida pagos de forma atómica (`procesar_pago_mp` con `FOR UPDATE` y `stock_deducted`), agrega rate limiting en `create-checkout` (`check_rate_limit`) y calcula saldos de aliados en SQL sin truncamiento (`resumen_aliados`, `mi_resumen_ventas`).
+- **Migración `0009_openpay_support.sql`**: agrega la tabla `openpay_webhook_verifications` (para leer el código de verificación de Openpay) y el alias `procesar_pago`.
+- **Configuración de Openpay México** (proyecto Supabase `crmytelmpleisfdfrxzu`):
+  1. En **Openpay Dashboard → Credenciales de API**, copia tu `MERCHANT_ID` y tu llave privada (`sk_...`).
+  2. Configura los secretos en Supabase (usa `OPENPAY_SANDBOX=true` para pruebas y `false` en producción):
+     ```bash
+     supabase secrets set \
+       OPENPAY_MERCHANT_ID="<tu_merchant_id>" \
+       OPENPAY_PRIVATE_KEY="<tu_llave_privada>" \
+       OPENPAY_SANDBOX="true" \
+       OPENPAY_WEBHOOK_USER="<usuario_basic>" \
+       OPENPAY_WEBHOOK_PASS="<password_basic>" \
+       SITE_URL="https://prismalmesh.com" \
+       --project-ref crmytelmpleisfdfrxzu
+     ```
+  3. Despliega las funciones:
+     `supabase functions deploy create-checkout --no-verify-jwt --project-ref crmytelmpleisfdfrxzu`
+     `supabase functions deploy openpay-webhook --no-verify-jwt --project-ref crmytelmpleisfdfrxzu`
+     `supabase functions deploy crear-aliado --project-ref crmytelmpleisfdfrxzu`
+  4. En **Openpay Dashboard → Perfil → Webhooks → +Agregar Webhook**: registra `https://crmytelmpleisfdfrxzu.supabase.co/functions/v1/openpay-webhook` con tu usuario/contraseña HTTP Basic. Openpay enviará un código que quedará guardado en la tabla `openpay_webhook_verifications` (solo visible para admins) para pegarlo en **Verificar**.
+
 ## App de Android en Google Play
 
-- Paquete: `com.prismalmesh.tienda` (no se puede cambiar). Nombre en Play: **Prismal Mesh**. El código de la app está en el repo `prismalmesh-create/Prismal-Mesh-Android`.
-- **Compilar:** el workflow `.github/workflows/android-aab.yml` de este repo descarga el repo de Android, compila el AAB **sin firmar** y lo publica en la rama `app-aab` (y como archivo en Actions). Se ejecuta al cambiar `android-version.txt` o a mano con *Run workflow*.
-- **APK para instalar directo** (sin Google Play): el mismo workflow genera `prismal-mesh.apk` en la rama `app-aab`. Enlace permanente: https://github.com/prismalmesh-create/Prismal-Mesh-Web/raw/app-aab/prismal-mesh.apk — es una compilación de prueba; para el público, la app va por Google Play.
-- **Firmar:** con la llave de subida `prismal-mesh-upload.jks` (alias `prismalmesh`), que Manuel guarda en privado junto con su contraseña. Nunca se sube a GitHub (este repo es público):
-  `jarsigner -keystore prismal-mesh-upload.jks -sigalg SHA256withRSA -digestalg SHA-256 app.aab prismalmesh`
-- Google Play usa *Play App Signing*: si se pierde la llave de subida, se puede pedir a Google que la reemplace.
-- **Estado:** versión 1.0 publicada en **Prueba cerrada (Alpha)**, solo México, el 29/dic/2026. Testers por la lista de correos "Testers Prismal Mesh" (se necesitan 12+ que acepten y 14 días seguidos antes de pedir acceso a producción). Imágenes y capturas de la ficha en `play-store/`.
-- Cada versión nueva necesita subir `versionCode` en `android/app/build.gradle` del repo de Android.
+- Paquete: `com.prismalmesh.tienda` (no se puede cambiar). Nombre en Play: **Prismal Mesh**. El código y el único workflow de compilación están en el repo `prismalmesh-create/Prismal-Mesh-Android` (se eliminó el workflow duplicado que distribuía `app-debug.apk` públicamente).
+- **Compilar:** en `Prismal-Mesh-Android` → **Actions → Android → Run workflow** se empaqueta el export estático de este repo, se corren pruebas unitarias/lint y se genera el AAB release minificado con R8 (`prismal-mesh-sin-firmar.aab`).
+- **Firmar:** con la llave de subida `prismal-mesh-upload.jks` (alias `prismalmesh`), guardada en privado (nunca en GitHub):
+  `jarsigner -keystore prismal-mesh-upload.jks -sigalg SHA256withRSA -digestalg SHA-256 prismal-mesh-sin-firmar.aab prismalmesh`
+  `jarsigner -verify -strict prismal-mesh-sin-firmar.aab`
+- **Android App Links:** `public/.well-known/assetlinks.json` permite que Openpay (Chrome Custom Tabs) regrese directo a la app. Recuerda agregar ahí la huella SHA-256 de *Play App Signing* desde Play Console → *Configuración → Firma de apps*.
+- **Estado:** versión 1.0 publicada en **Prueba cerrada (Alpha)**, solo México, el 29/dic/2026. La siguiente compilación lleva `versionCode 2` (`1.1.0`). Imágenes y capturas de la ficha en `play-store/`.

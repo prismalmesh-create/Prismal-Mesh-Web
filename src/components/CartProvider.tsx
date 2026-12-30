@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { MAX_QTY, type Product } from "@/lib/products";
 import { useCatalog } from "./CatalogProvider";
 
@@ -25,7 +25,7 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 const KEY = "prismal-cart";
 
-function sanitize(raw: unknown): Lines {
+export function sanitizeCart(raw: unknown): Lines {
   const out: Lines = {};
   if (raw && typeof raw === "object") {
     for (const [id, qty] of Object.entries(raw as Record<string, unknown>)) {
@@ -43,15 +43,31 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
   const [added, setAdded] = useState<Added | null>(null);
+  // Evita que la hidratación inicial sobreescriba un clear() disparado antes por un hijo (ej. ClearCart en /gracias/).
+  const clearedRef = useRef(false);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(KEY);
-      if (saved) setLines(sanitize(JSON.parse(saved)));
-    } catch {
-      /* sin almacenamiento: el carrito vive solo en memoria */
+    if (!clearedRef.current) {
+      try {
+        const saved = localStorage.getItem(KEY);
+        if (saved) setLines(sanitizeCart(JSON.parse(saved)));
+      } catch {
+        /* sin almacenamiento: el carrito vive solo en memoria */
+      }
     }
     setLoaded(true);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("carrito") === "1") {
+        setOpen(true);
+        params.delete("carrito");
+        const nextQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash}`;
+        window.history.replaceState(null, "", nextUrl);
+      }
+    } catch {
+      /* ignorar */
+    }
   }, []);
 
   useEffect(() => {
@@ -62,6 +78,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       /* ignorar */
     }
   }, [lines, loaded]);
+
+  // Al presionar Atrás en Android con el carrito abierto, cerrar el carrito en lugar de salir de la app.
+  useEffect(() => {
+    if (!open) return;
+    const onBack = (e: Event) => {
+      e.preventDefault();
+      setOpen(false);
+    };
+    window.addEventListener("prismal:back", onBack);
+    return () => window.removeEventListener("prismal:back", onBack);
+  }, [open]);
 
   // Cuando el catálogo ya cargó, se quitan del carrito los productos que ya no existen.
   useEffect(() => {
@@ -83,6 +110,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       const max = maxFor(id);
       if (max <= 0) return;
+      clearedRef.current = false;
       setLines((l) => ({ ...l, [id]: Math.min((l[id] ?? 0) + 1, max) }));
       const p = products.find((x) => x.id === id);
       if (p) setAdded({ name: p.name, image: p.images[0], key: Date.now() });
@@ -92,6 +120,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const setQty = useCallback(
     (id: string, qty: number) => {
+      clearedRef.current = false;
       setLines((l) => {
         const next = { ...l };
         if (qty <= 0) delete next[id];
@@ -102,7 +131,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [maxFor]
   );
 
-  const clear = useCallback(() => setLines({}), []);
+  const clear = useCallback(() => {
+    clearedRef.current = true;
+    setLines({});
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+      /* ignorar */
+    }
+  }, []);
+
   const dismissAdded = useCallback(() => setAdded(null), []);
 
   const value = useMemo<CartContextValue>(() => {
