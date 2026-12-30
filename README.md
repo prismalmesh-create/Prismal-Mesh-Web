@@ -251,4 +251,5 @@ Al subir fotos (admin y aliados) la primera foto (portada) se revisa en el naveg
 - **Firmar:** con la llave de subida `prismal-mesh-upload.jks` (alias `prismalmesh`), que Manuel guarda en privado junto con su contraseña. Nunca se sube a GitHub (este repo es público):
   `jarsigner -keystore prismal-mesh-upload.jks -sigalg SHA256withRSA -digestalg SHA-256 app.aab prismalmesh`
 - Google Play usa *Play App Signing*: si se pierde la llave de subida, se puede pedir a Google que la reemplace.
+- **Estado:** versión 1.0 publicada en **Prueba cerrada (Alpha)**, solo México, el 29/dic/2026. Testers por la lista de correos "Testers Prismal Mesh" (se necesitan 12+ que acepten y 14 días seguidos antes de pedir acceso a producción). Imágenes y capturas de la ficha en `play-store/`.
 - Cada versión nueva necesita subir `versionCode` en `android/app/build.gradle` del repo de Android.
