@@ -46,8 +46,8 @@ export const IconCheck = ({ className = "h-5 w-5" }: P) => (
 export const IconBack = ({ className = "h-5 w-5" }: P) => (
   <svg {...base} strokeWidth={2} className={className}><path d="M15 5 8 12l7 7" /></svg>
 );
-export const IconTruck = ({ className = "h-6 w-6" }: P) => (
-  <svg {...base} className={className}><path d="M3 6h11v10H3zM14 9.5h4l3 3.5v3h-7" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17.5" cy="17.5" r="1.8" /></svg>
+export const IconShare = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.5-4.4M8.2 13.2l7.5 4.4" /></svg>
 );
 export const IconShield = ({ className = "h-6 w-6" }: P) => (
   <svg {...base} className={className}><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6L12 3Z" /><path d="m8.8 12 2.2 2.2 4.3-4.4" /></svg>

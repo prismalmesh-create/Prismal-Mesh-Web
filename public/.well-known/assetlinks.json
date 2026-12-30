@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.prismalmesh.tienda",
+      "sha256_cert_fingerprints": [
+        "D6:5D:11:5C:99:56:DE:AB:EC:02:17:3E:89:BA:1E:86:61:98:4B:E2:33:4D:E5:A5:82:7E:66:67:FB:8D:53:06"
+      ]
+    }
+  }
+]

@@ -63,7 +63,15 @@ export const toRow = (r: Record<string, unknown>): Row => ({
   supplier_id: r.supplier_id ? String(r.supplier_id) : null,
 });
 
-export const storagePath = (url: string) => url.split(`/object/public/${BUCKET}/`)[1];
+export const storagePath = (url: string) => {
+  const part = url.split(`/object/public/${BUCKET}/`)[1];
+  if (!part) return "";
+  try {
+    return decodeURIComponent(part.split("?")[0]);
+  } catch {
+    return part.split("?")[0];
+  }
+};
 
 export default function AdminApp() {
   const sb = getClient();
@@ -492,6 +500,7 @@ export function ProductForm({
   const [stock, setStock] = useState(initial ? String(initial.stock) : "1");
   const [active, setActive] = useState(initial?.active ?? true);
   const [images, setImages] = useState<string[]>(initial?.images ?? []);
+  const [uploadedSession, setUploadedSession] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -522,13 +531,15 @@ export function ProductForm({
         } catch {
           throw new Error("No se pudo leer una de las imágenes. Usa fotos JPG, PNG o WebP.");
         }
-        const nombre = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const suffix = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID().slice(0, 12) : Math.random().toString(36).slice(2, 10);
+        const nombre = `${Date.now()}-${suffix}.jpg`;
         const path = supplierId ? `sup/${supplierId}/${nombre}` : nombre;
         const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
         if (error) throw new Error("No se pudo subir la foto. Inténtalo de nuevo.");
         urls.push(sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
       }
       setImages((cur) => [...cur, ...urls]);
+      setUploadedSession((cur) => [...cur, ...urls]);
     } catch (e) {
       console.error(e);
       setError(e instanceof Error ? e.message : "No se pudo subir la foto.");
@@ -545,13 +556,23 @@ export function ProductForm({
     setImages((cur) => cur.filter((_, k) => k !== i));
   }
 
+  async function handleCancel() {
+    // Limpiar fotos subidas en esta sesión que nunca se guardaron en la BD.
+    const orphanPaths = uploadedSession.map(storagePath).filter(Boolean);
+    if (orphanPaths.length) {
+      const { error: rmErr } = await sb.storage.from(BUCKET).remove(orphanPaths);
+      if (rmErr) console.error("No se pudieron limpiar fotos temporales", rmErr);
+    }
+    onClose();
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     const p = Number(price);
     const s = Number(stock);
     if (!name.trim()) return setError("Escribe el nombre del producto.");
-    if (!price.trim() || !Number.isFinite(p) || p < 0) return setError("El precio debe ser un número desde 0.");
+    if (!price.trim() || !Number.isFinite(p) || p <= 0) return setError("El precio debe ser mayor a $0.");
     if (!Number.isInteger(s) || s < 0) return setError("El stock debe ser un número entero desde 0.");
     if (supplierId && images.length === 0) return setError("Agrega al menos una foto del producto.");
     if (portada && revPortada === "revisando") return setError("Espera un momento: estamos revisando la foto de portada.");
@@ -567,12 +588,17 @@ export function ProductForm({
         setBusy(false);
         return setError("No se pudo guardar. Revisa los datos e inténtalo de nuevo.");
       }
-      // Fotos que se quitaron del producto: se borran también del almacenamiento.
-      const gone = initial.images.filter((u) => !images.includes(u)).map(storagePath).filter(Boolean);
-      if (gone.length) await sb.storage.from(BUCKET).remove(gone);
+      // Fotos quitadas (del producto original o subidas en esta sesión y descartadas): borrarlas del bucket.
+      const allKnown = [...initial.images, ...uploadedSession];
+      const gone = Array.from(new Set(allKnown.filter((u) => !images.includes(u)).map(storagePath).filter(Boolean)));
+      if (gone.length) {
+        const { error: rmErr } = await sb.storage.from(BUCKET).remove(gone);
+        if (rmErr) console.error("No se pudieron borrar fotos quitadas", rmErr);
+      }
     } else {
       const base = slugify(name);
-      const id = supplierId && base ? `${base.slice(0, 52)}-${Math.random().toString(36).slice(2, 6)}` : base;
+      const rand = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID().slice(0, 4) : Math.random().toString(36).slice(2, 6);
+      const id = supplierId && base ? `${base.slice(0, 52)}-${rand}` : base;
       if (!id) {
         setBusy(false);
         return setError("El nombre debe tener letras o números.");
@@ -589,6 +615,11 @@ export function ProductForm({
             : "No se pudo crear el producto. Revisa los datos e inténtalo de nuevo."
         );
       }
+      const discarded = Array.from(new Set(uploadedSession.filter((u) => !images.includes(u)).map(storagePath).filter(Boolean)));
+      if (discarded.length) {
+        const { error: rmErr } = await sb.storage.from(BUCKET).remove(discarded);
+        if (rmErr) console.error("No se pudieron borrar fotos descartadas", rmErr);
+      }
     }
     setBusy(false);
     onSaved();
@@ -598,7 +629,7 @@ export function ProductForm({
     <form onSubmit={save} className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="font-display text-xl">{initial ? "Editar producto" : "Nuevo producto"}</h2>
-        <button type="button" className={btnLine} onClick={onClose}>
+        <button type="button" className={btnLine} onClick={() => void handleCancel()}>
           Cancelar
         </button>
       </div>

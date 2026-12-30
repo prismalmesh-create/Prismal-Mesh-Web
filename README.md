@@ -243,13 +243,23 @@ Al subir fotos (admin y aliados) la primera foto (portada) se revisa en el naveg
 - **Avisos**: sombras grises, producto muy pequeño o tocando los bordes.
 - **"Blanquear fondo automáticamente"** (activado por defecto): convierte en blanco puro el fondo casi blanco de fotos de celular sin tocar los colores del producto.
 
+## Endurecimiento de producción (migración `0008`)
+
+- **Migración `0008_hardening_payments_suppliers.sql`**: agrega `GRANT` faltantes a `service_role`, valida `price > 0`, categorías y URLs de fotos de aliados, oculta productos de aliados desactivados, liquida pagos de Mercado Pago de forma atómica (`procesar_pago_mp` con `FOR UPDATE` y `stock_deducted`), agrega rate limiting en `create-checkout` (`check_rate_limit`) y calcula saldos de aliados en SQL sin truncamiento (`resumen_aliados`, `mi_resumen_ventas`).
+- **Despliegue de funciones de Supabase** (proyecto `crmytelmpleisfdfrxzu`):
+  1. Configura la clave secreta de Webhooks de Mercado Pago (*Tus integraciones → Webhooks*):
+     `supabase secrets set MP_WEBHOOK_SECRET="<tu_clave>" --project-ref crmytelmpleisfdfrxzu`
+  2. Despliega las funciones actualizadas:
+     `supabase functions deploy create-checkout --no-verify-jwt --project-ref crmytelmpleisfdfrxzu`
+     `supabase functions deploy mp-webhook --no-verify-jwt --project-ref crmytelmpleisfdfrxzu`
+     `supabase functions deploy crear-aliado --project-ref crmytelmpleisfdfrxzu`
+
 ## App de Android en Google Play
 
-- Paquete: `com.prismalmesh.tienda` (no se puede cambiar). Nombre en Play: **Prismal Mesh**. El código de la app está en el repo `prismalmesh-create/Prismal-Mesh-Android`.
-- **Compilar:** el workflow `.github/workflows/android-aab.yml` de este repo descarga el repo de Android, compila el AAB **sin firmar** y lo publica en la rama `app-aab` (y como archivo en Actions). Se ejecuta al cambiar `android-version.txt` o a mano con *Run workflow*.
-- **APK para instalar directo** (sin Google Play): el mismo workflow genera `prismal-mesh.apk` en la rama `app-aab`. Enlace permanente: https://github.com/prismalmesh-create/Prismal-Mesh-Web/raw/app-aab/prismal-mesh.apk — es una compilación de prueba; para el público, la app va por Google Play.
-- **Firmar:** con la llave de subida `prismal-mesh-upload.jks` (alias `prismalmesh`), que Manuel guarda en privado junto con su contraseña. Nunca se sube a GitHub (este repo es público):
-  `jarsigner -keystore prismal-mesh-upload.jks -sigalg SHA256withRSA -digestalg SHA-256 app.aab prismalmesh`
-- Google Play usa *Play App Signing*: si se pierde la llave de subida, se puede pedir a Google que la reemplace.
-- **Estado:** versión 1.0 publicada en **Prueba cerrada (Alpha)**, solo México, el 29/dic/2026. Testers por la lista de correos "Testers Prismal Mesh" (se necesitan 12+ que acepten y 14 días seguidos antes de pedir acceso a producción). Imágenes y capturas de la ficha en `play-store/`.
-- Cada versión nueva necesita subir `versionCode` en `android/app/build.gradle` del repo de Android.
+- Paquete: `com.prismalmesh.tienda` (no se puede cambiar). Nombre en Play: **Prismal Mesh**. El código y el único workflow de compilación están en el repo `prismalmesh-create/Prismal-Mesh-Android` (se eliminó el workflow duplicado que distribuía `app-debug.apk` públicamente).
+- **Compilar:** en `Prismal-Mesh-Android` → **Actions → Android → Run workflow** se empaqueta el export estático de este repo, se corren pruebas unitarias/lint y se genera el AAB release minificado con R8 (`prismal-mesh-sin-firmar.aab`).
+- **Firmar:** con la llave de subida `prismal-mesh-upload.jks` (alias `prismalmesh`), guardada en privado (nunca en GitHub):
+  `jarsigner -keystore prismal-mesh-upload.jks -sigalg SHA256withRSA -digestalg SHA-256 prismal-mesh-sin-firmar.aab prismalmesh`
+  `jarsigner -verify -strict prismal-mesh-sin-firmar.aab`
+- **Android App Links:** `public/.well-known/assetlinks.json` permite que Mercado Pago (Chrome Custom Tabs) regrese directo a la app. Recuerda agregar ahí la huella SHA-256 de *Play App Signing* desde Play Console → *Configuración → Firma de apps*.
+- **Estado:** versión 1.0 publicada en **Prueba cerrada (Alpha)**, solo México, el 29/dic/2026. La siguiente compilación lleva `versionCode 2` (`1.1.0`). Imágenes y capturas de la ficha en `play-store/`.

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/config";
 import type { Category, Product } from "@/lib/products";
 
@@ -8,6 +9,26 @@ type Status = "loading" | "ready" | "error";
 type CatalogValue = { products: Product[]; status: Status; reload: () => void };
 
 const CatalogContext = createContext<CatalogValue | null>(null);
+const CACHE_KEY = "prismal-catalog-cache";
+
+function readCache(): Product[] | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as Product[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(list: Product[]) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(list));
+  } catch {
+    /* ignorar cuota llena */
+  }
+}
 
 // Lee los productos activos (la base de datos solo entrega los activos al público).
 async function fetchProducts(): Promise<Product[]> {
@@ -30,27 +51,44 @@ async function fetchProducts(): Promise<Product[]> {
 }
 
 export function CatalogProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? "/";
+  const skip = pathname.startsWith("/admin") || pathname.startsWith("/proveedor");
   const [products, setProducts] = useState<Product[]>([]);
-  const [status, setStatus] = useState<Status>("loading");
+  const [status, setStatus] = useState<Status>(skip ? "ready" : "loading");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (skip) return;
     let alive = true;
-    setStatus("loading");
+    const cached = readCache();
+    if (cached && products.length === 0) {
+      setProducts(cached);
+      setStatus("ready");
+    } else if (!cached) {
+      setStatus("loading");
+    }
     fetchProducts()
       .then((list) => {
         if (!alive) return;
         setProducts(list);
         setStatus("ready");
+        writeCache(list);
       })
       .catch((err) => {
         console.error("No se pudo cargar el catálogo", err);
-        if (alive) setStatus("error");
+        if (!alive) return;
+        if (cached) {
+          setProducts(cached);
+          setStatus("ready");
+        } else {
+          setStatus("error");
+        }
       });
     return () => {
       alive = false;
     };
-  }, [attempt]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt, skip]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const value = useMemo(() => ({ products, status, reload }), [products, status, reload]);

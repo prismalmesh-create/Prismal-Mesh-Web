@@ -26,6 +26,7 @@ export default function ProveedorApp() {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [ventas, setVentas] = useState<Venta[] | null>(null);
   const [pagos, setPagos] = useState<Pago[] | null>(null);
+  const [resumenSql, setResumenSql] = useState<{ vendido: number; tuParte: number; pagado: number; saldo: number; piezas: number } | null>(null);
   const [showPw, setShowPw] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -60,13 +61,26 @@ export default function ProveedorApp() {
 
   const loadVentas = useCallback(async () => {
     if (!sup) return;
-    const [v, p] = await Promise.all([
+    const [v, p, r] = await Promise.all([
       sb.rpc("mis_ventas"),
       sb.from("supplier_payouts").select("id,monto,nota,created_at").eq("supplier_id", sup.id).order("created_at", { ascending: false }),
+      sb.rpc("mi_resumen_ventas"),
     ]);
     if (v.error || p.error) return setMsg("No se pudieron cargar tus ventas.");
     setVentas(((v.data ?? []) as Venta[]).map((x) => ({ ...x, precio: Number(x.precio), cantidad: Number(x.cantidad) })));
     setPagos(((p.data ?? []) as Pago[]).map((x) => ({ ...x, monto: Number(x.monto) })));
+    if (!r.error && Array.isArray(r.data) && r.data[0]) {
+      const row = r.data[0] as Record<string, unknown>;
+      setResumenSql({
+        piezas: Number(row.piezas),
+        vendido: Number(row.vendido),
+        tuParte: Number(row.tu_parte),
+        pagado: Number(row.pagado),
+        saldo: Number(row.saldo),
+      });
+    } else {
+      setResumenSql(null);
+    }
   }, [sb, sup]);
 
   useEffect(() => {
@@ -77,12 +91,13 @@ export default function ProveedorApp() {
   }, [sup, loadProductos, loadVentas]);
 
   const resumen = useMemo(() => {
+    if (resumenSql) return resumenSql;
     if (!ventas || !pagos || !sup) return null;
     const vendido = ventas.reduce((n, v) => n + v.cantidad * v.precio, 0);
     const tuParte = vendido * (1 - sup.comision / 100);
     const pagado = pagos.reduce((n, p) => n + p.monto, 0);
     return { vendido, tuParte, pagado, saldo: Math.round((tuParte - pagado) * 100) / 100, piezas: ventas.reduce((n, v) => n + v.cantidad, 0) };
-  }, [ventas, pagos, sup]);
+  }, [resumenSql, ventas, pagos, sup]);
 
   const shell = (children: React.ReactNode) => (
     <main className="min-h-screen bg-brand-ivory text-brand-black">

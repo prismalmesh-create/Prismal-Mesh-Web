@@ -12,8 +12,9 @@ import { btnDark, btnLine, field } from "./AdminApp";
 
 type Supplier = { id: string; nombre: string; comision: number; punto: string | null; activo: boolean; created_at: string };
 type Pago = { id: string; supplier_id: string; monto: number; nota: string | null; created_at: string };
-type Item = { id: string; name: string; qty: number; price: number; supplier_id?: string | null };
-type Orden = { id: string; created_at: string; status: string; items: Item[] };
+type Item = { id: string; name: string; qty: number; price: number; supplier_id?: string | null; supplier_commission?: number };
+type Orden = { id: string; created_at: string; status: string; delivery_status?: string; items: Item[] };
+type ResumenSql = { supplier_id: string; piezas: number; vendido: number; su_parte: number; pagado: number; saldo: number };
 
 const fecha = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
 
@@ -21,17 +22,19 @@ export default function AliadosPanel({ sb }: { sb: SupabaseClient }) {
   const [sups, setSups] = useState<Supplier[] | null>(null);
   const [pagos, setPagos] = useState<Pago[]>([]);
   const [ordenes, setOrdenes] = useState<Orden[]>([]);
+  const [resumenSql, setResumenSql] = useState<Record<string, ResumenSql> | null>(null);
   const [prodSup, setProdSup] = useState<Record<string, string>>({}); // producto -> aliado
   const [nuevo, setNuevo] = useState(false);
   const [creado, setCreado] = useState<{ email: string; password: string; nombre: string } | null>(null);
   const [msg, setMsg] = useState("");
 
   const load = useCallback(async () => {
-    const [s, p, o, pr] = await Promise.all([
+    const [s, p, o, pr, rs] = await Promise.all([
       sb.from("suppliers").select("id,nombre,comision,punto,activo,created_at").order("created_at"),
       sb.from("supplier_payouts").select("id,supplier_id,monto,nota,created_at").order("created_at", { ascending: false }),
-      sb.from("orders").select("id,created_at,status,items").eq("status", "paid").order("created_at", { ascending: false }).limit(5000),
+      sb.from("orders").select("id,created_at,status,delivery_status,items").eq("status", "paid").neq("delivery_status", "cancelado").order("created_at", { ascending: false }).limit(500),
       sb.from("products").select("id,supplier_id").not("supplier_id", "is", null),
+      sb.rpc("resumen_aliados"),
     ]);
     if (s.error || p.error || o.error || pr.error) {
       console.error(s.error ?? p.error ?? o.error ?? pr.error);
@@ -41,13 +44,30 @@ export default function AliadosPanel({ sb }: { sb: SupabaseClient }) {
     setPagos((p.data ?? []).map((x) => ({ ...(x as Pago), monto: Number((x as Pago).monto) })));
     setOrdenes((o.data ?? []) as Orden[]);
     setProdSup(Object.fromEntries((pr.data ?? []).map((x: { id: string; supplier_id: string }) => [x.id, x.supplier_id])));
+    if (!rs.error && Array.isArray(rs.data)) {
+      const map: Record<string, ResumenSql> = {};
+      for (const r of rs.data as Record<string, unknown>[]) {
+        const sid = String(r.supplier_id);
+        map[sid] = {
+          supplier_id: sid,
+          piezas: Number(r.piezas),
+          vendido: Number(r.vendido),
+          su_parte: Number(r.su_parte),
+          pagado: Number(r.pagado),
+          saldo: Number(r.saldo),
+        };
+      }
+      setResumenSql(map);
+    } else {
+      setResumenSql(null);
+    }
   }, [sb]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  // Vendido por aliado (usa el aliado guardado en el pedido; si no hay, el dueño actual del producto).
+  // Últimas ventas por aliado y respaldo si aún no se aplicó el RPC resumen_aliados (migración 0008).
   const cuentas = useMemo(() => {
     const m = new Map<string, { vendido: number; piezas: number; ultimas: { fecha: string; texto: string; monto: number }[] }>();
     for (const o of ordenes)
@@ -128,15 +148,18 @@ export default function AliadosPanel({ sb }: { sb: SupabaseClient }) {
         <ul className="space-y-3">
           {sups.map((s) => {
             const c = cuentas.get(s.id) ?? { vendido: 0, piezas: 0, ultimas: [] };
-            const suParte = c.vendido * (1 - s.comision / 100);
-            const pagado = pagos.filter((p) => p.supplier_id === s.id).reduce((n, p) => n + p.monto, 0);
-            const saldo = Math.round((suParte - pagado) * 100) / 100;
+            const sql = resumenSql?.[s.id];
+            const vendido = sql ? sql.vendido : c.vendido;
+            const piezas = sql ? sql.piezas : c.piezas;
+            const suParte = sql ? sql.su_parte : c.vendido * (1 - s.comision / 100);
+            const pagado = sql ? sql.pagado : pagos.filter((p) => p.supplier_id === s.id).reduce((n, p) => n + p.monto, 0);
+            const saldo = sql ? sql.saldo : Math.round((suParte - pagado) * 100) / 100;
             return (
               <AliadoCard
                 key={s.id}
                 s={s}
-                vendido={c.vendido}
-                piezas={c.piezas}
+                vendido={vendido}
+                piezas={piezas}
                 ultimas={c.ultimas}
                 suParte={suParte}
                 pagado={pagado}

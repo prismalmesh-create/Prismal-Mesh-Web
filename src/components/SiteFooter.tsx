@@ -36,7 +36,7 @@ export default function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-brand-gold/10">
-        <p className="mx-auto max-w-6xl px-4 py-5 text-sm text-brand-ivory/60 sm:px-6">© {new Date().getFullYear()} Prismal Mesh</p>
+        <p className="mx-auto max-w-6xl px-4 py-5 text-sm text-brand-ivory/60 sm:px-6">© 2026 Prismal Mesh</p>
       </div>
     </footer>
   );
