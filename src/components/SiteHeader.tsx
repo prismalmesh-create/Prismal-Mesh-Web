@@ -53,7 +53,7 @@ export default function SiteHeader() {
       <p className="bg-brand-gold px-4 py-1.5 text-center text-xs font-semibold text-brand-black sm:text-sm">
         🏪 Compra en línea y recoge en puntos de recolección
         <span className="hidden sm:inline">{hayCostoRecogida ? ` · gratis desde $${FREE_SHIPPING_FROM}` : " · sin costo"}</span>
-        <span className="hidden lg:inline"> · Paga con tarjeta, transferencia o efectivo</span>
+        <span className="hidden lg:inline"> · Paga con tarjeta de débito o crédito</span>
       </p>
 
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 md:h-[4.5rem]">

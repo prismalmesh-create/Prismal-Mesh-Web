@@ -374,6 +374,13 @@ Deno.serve(async (req) => {
       headers: { Authorization: `Bearer ${MP_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         items: mpItems,
+        payment_methods: {
+          excluded_payment_types: [
+            { id: "ticket" },
+            { id: "bank_transfer" },
+            { id: "atm" },
+          ],
+        },
         payer: { name: customer.name, email: customer.email, phone: { number: customer.phone } },
         back_urls: {
           success: `${SITE_URL}/gracias/`,

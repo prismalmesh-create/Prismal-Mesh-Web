@@ -9,7 +9,7 @@ import { ESTADO } from "@/lib/zona";
 import { LUGARES_TEXTO, hayCostoRecogida } from "@/lib/puntos";
 
 const benefits = [
-  { Icon: IconShield, title: "Pago seguro", text: "Tarjeta, transferencia o efectivo con Mercado Pago." },
+  { Icon: IconShield, title: "Pago seguro", text: "Tarjeta de débito o crédito con Mercado Pago." },
   { Icon: IconStore, title: "Recoge cerca de ti", text: `Compra en línea y recoge en nuestros puntos de recolección (${LUGARES_TEXTO}, ${ESTADO}).` },
   hayCostoRecogida
     ? { Icon: IconGift, title: `Gratis desde $${FREE_SHIPPING_FROM}`, text: `En San Nicolás siempre es gratis; en los demás puntos, $${SHIPPING_FEE} en compras menores.` }

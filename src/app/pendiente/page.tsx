@@ -15,9 +15,8 @@ export default function Pendiente() {
       <h1 className="font-display text-4xl sm:text-5xl">Tu pago está pendiente</h1>
       <OrderFolio />
       <p className="mt-6 text-lg leading-relaxed text-brand-ivory/70">
-        Registramos tu pedido. Si elegiste pagar en efectivo, completa el pago con el comprobante
-        que te dio Mercado Pago. Cuando se acredite, te avisaremos por WhatsApp en cuanto esté
-        listo para recoger.
+        Registramos tu pedido y Mercado Pago está validando tu pago con tarjeta. En cuanto se
+        acredite, te avisaremos por WhatsApp cuando esté listo para recoger.
       </p>
       <div className="mt-10 flex flex-wrap gap-3">
         <Link href="/pedidos/" className="inline-flex h-12 items-center rounded-full bg-brand-gold px-6 font-semibold text-brand-black hover:bg-brand-goldLight">

@@ -82,7 +82,7 @@ export const reasons = [
 export const faqs = [
   {
     q: "¿Cómo puedo pagar?",
-    a: "Con Mercado Pago: tarjeta de débito o crédito, transferencia o efectivo en tiendas de conveniencia. No necesitas tener cuenta de Mercado Pago para pagar con tarjeta.",
+    a: "Con tarjeta de débito o crédito a través de Mercado Pago. No necesitas tener cuenta de Mercado Pago para pagar con tu tarjeta.",
   },
   {
     q: "¿Es seguro comprar aquí?",

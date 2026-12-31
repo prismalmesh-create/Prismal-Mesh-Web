@@ -222,7 +222,7 @@ function OrderTrackingCard({ entry, onRemove }: { entry: CardEntry; onRemove: ()
 
           {order.status === "pending" && (
             <p className="mt-3 text-xs text-brand-ivory/70">
-              Si pagaste en efectivo o transferencia, tu estado cambiará a “Pago confirmado” en cuanto Mercado Pago acredite el pago.
+              Mercado Pago está validando tu pago. Tu estado cambiará a “Pago confirmado” en cuanto se acredite.
             </p>
           )}
           {order.delivered_at && order.delivery_status === "entregado" && (
