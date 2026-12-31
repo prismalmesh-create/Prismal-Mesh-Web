@@ -5,25 +5,42 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCart } from "@/components/CartProvider";
 import { useCatalog } from "@/components/CatalogProvider";
+import { useSavedLists } from "@/components/SavedListsProvider";
 import Gallery from "@/components/Gallery";
 import ProductGrid from "@/components/ProductGrid";
+import RecentlyViewed from "@/components/RecentlyViewed";
 import { parseDescripcion } from "@/lib/descripcion";
 import { shareProduct } from "@/lib/native";
 import { CATEGORY_LABEL, FREE_SHIPPING_FROM, discountPercent, formatMXN, type Category } from "@/lib/products";
-import { IconBack, IconCart, IconPlus, IconShare, IconShield, IconStore } from "@/components/Icons";
+import {
+  IconBack,
+  IconCart,
+  IconClock,
+  IconHeart,
+  IconMessage,
+  IconPlus,
+  IconShare,
+  IconShield,
+  IconStore,
+} from "@/components/Icons";
 import { LUGARES_TEXTO, hayCostoRecogida } from "@/lib/puntos";
+import { ESTIMATED_PICKUP_TEXT, WARRANTY_TEXT, supportHref } from "@/lib/site";
 
 function Detail() {
   const id = useSearchParams().get("id");
   const { add, buyNow, items } = useCart();
   const { products, status, reload } = useCatalog();
+  const { isFavorite, toggleFavorite, recordView } = useSavedLists();
   const [shareNote, setShareNote] = useState("");
   const product = products.find((p) => p.id === id);
   const index = Math.max(0, products.findIndex((p) => p.id === id));
 
   useEffect(() => {
-    if (product) document.title = `${product.name} | Prismal Mesh`;
-  }, [product]);
+    if (product) {
+      document.title = `${product.name} | Prismal Mesh`;
+      recordView(product.id);
+    }
+  }, [product, recordView]);
 
   if (status === "loading") {
     return (
@@ -56,9 +73,16 @@ function Detail() {
 
   const soldOut = product.stock <= 0;
   const inCart = items.find((it) => it.product.id === product.id)?.qty ?? 0;
+  const fav = isFavorite(product.id);
   const label = soldOut ? "Agotado" : inCart > 0 ? `Agregar otro (${inCart} en carrito)` : "Agregar al carrito";
   const { promo, intro, puntos } = parseDescripcion(product.description);
   const shareUrl = `https://prismalmesh.com/producto/?id=${encodeURIComponent(product.id)}`;
+  const ask = supportHref(
+    soldOut
+      ? `Hola, me interesa "${product.name}" (${shareUrl}). ¿Me avisan cuando vuelva a estar disponible?`
+      : `Hola, tengo una duda sobre "${product.name}" (${shareUrl}).`,
+    `Duda sobre ${product.name}`,
+  );
 
   async function onShare() {
     if (!product) return;
@@ -80,22 +104,38 @@ function Detail() {
         <Gallery images={product.images} name={product.name} seed={index} />
       </div>
       <div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href={`/tienda/?categoria=${product.category}`}
             className="inline-flex min-h-9 items-center rounded-full border border-brand-gold/40 px-3 text-xs text-brand-goldLight hover:border-brand-goldLight"
           >
             {CATEGORY_LABEL[product.category as Category] ?? product.category}
           </Link>
-          <button
-            type="button"
-            onClick={() => void onShare()}
-            aria-label={`Compartir ${product.name}`}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-brand-gold/35 px-3.5 text-xs font-medium text-brand-ivory/85 hover:border-brand-goldLight hover:text-brand-goldLight"
-          >
-            <IconShare className="h-4 w-4" />
-            {shareNote || "Compartir"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => toggleFavorite(product.id)}
+              aria-pressed={fav}
+              aria-label={fav ? `Quitar ${product.name} de favoritos` : `Guardar ${product.name} en favoritos`}
+              className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors ${
+                fav
+                  ? "border-rose-400/60 bg-rose-500/15 text-rose-300"
+                  : "border-brand-gold/35 text-brand-ivory/85 hover:border-brand-goldLight hover:text-brand-goldLight"
+              }`}
+            >
+              <IconHeart filled={fav} className="h-4 w-4" />
+              {fav ? "Guardado" : "Guardar"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void onShare()}
+              aria-label={`Compartir ${product.name}`}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-brand-gold/35 px-3.5 text-xs font-medium text-brand-ivory/85 hover:border-brand-goldLight hover:text-brand-goldLight"
+            >
+              <IconShare className="h-4 w-4" />
+              {shareNote || "Compartir"}
+            </button>
+          </div>
         </div>
         <h1 className="mt-4 font-display text-3xl leading-tight sm:text-4xl">{product.name}</h1>
         <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-2">
@@ -168,7 +208,7 @@ function Detail() {
 
         <ul className="mt-6 space-y-3 rounded-2xl border border-brand-gold/20 p-4 text-sm text-brand-ivory/85">
           <li className="flex items-start gap-3">
-            <IconStore className="h-6 w-6 shrink-0 text-brand-gold" />
+            <IconStore className="h-5 w-5 shrink-0 text-brand-gold" />
             <span>
               Recógelo en uno de nuestros <strong className="text-brand-goldLight">puntos de recolección</strong> ({LUGARES_TEXTO}).{" "}
               {hayCostoRecogida ? (
@@ -177,15 +217,34 @@ function Detail() {
                 </>
               ) : (
                 <strong className="text-brand-goldLight">Sin costo.</strong>
-              )}{" "}
-              Te avisamos por WhatsApp cuando esté listo.
+              )}
             </span>
           </li>
           <li className="flex items-start gap-3">
-            <IconShield className="h-6 w-6 shrink-0 text-brand-gold" />
-            <span>Pago seguro con Mercado Pago: tarjeta, transferencia o efectivo.</span>
+            <IconClock className="h-5 w-5 shrink-0 text-brand-gold" />
+            <span>{ESTIMATED_PICKUP_TEXT}</span>
+          </li>
+          <li className="flex items-start gap-3">
+            <IconShield className="h-5 w-5 shrink-0 text-brand-gold" />
+            <span>{WARRANTY_TEXT}</span>
           </li>
         </ul>
+
+        <a
+          href={ask.href}
+          target={ask.isWhatsApp ? "_blank" : undefined}
+          rel={ask.isWhatsApp ? "noopener noreferrer" : undefined}
+          className="mt-4 inline-flex h-11 items-center gap-2 rounded-full border border-brand-gold/35 px-5 text-sm font-medium text-brand-ivory/90 transition-colors hover:border-brand-goldLight hover:text-brand-goldLight"
+        >
+          <IconMessage className="h-4 w-4 text-brand-gold" />
+          {soldOut
+            ? ask.isWhatsApp
+              ? "Avísame por WhatsApp cuando vuelva"
+              : "Avísame cuando vuelva a haber stock"
+            : ask.isWhatsApp
+              ? "Preguntar por WhatsApp"
+              : "¿Duda sobre este producto? Escríbenos"}
+        </a>
       </div>
 
       <div className="fixed inset-x-0 bottom-[calc(4rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] z-20 border-t border-brand-gold/25 bg-brand-black/95 px-4 py-3 backdrop-blur md:hidden">
@@ -193,13 +252,15 @@ function Detail() {
           {soldOut ? (
             <>
               <p className="font-display text-2xl leading-none text-brand-goldLight">{formatMXN(product.price)}</p>
-              <button
-                type="button"
-                disabled
-                className="flex h-12 flex-1 items-center justify-center rounded-full bg-brand-gold font-semibold text-brand-black opacity-50"
+              <a
+                href={ask.href}
+                target={ask.isWhatsApp ? "_blank" : undefined}
+                rel={ask.isWhatsApp ? "noopener noreferrer" : undefined}
+                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-brand-gold/60 px-4 text-sm font-semibold text-brand-goldLight"
               >
-                Agotado
-              </button>
+                <IconMessage className="h-4 w-4" />
+                Avísame cuando vuelva
+              </a>
             </>
           ) : (
             <>
@@ -231,6 +292,7 @@ function Detail() {
         <ProductGrid category={product.category as Category} exclude={product.id} limit={4} hideEmpty />
       </section>
     )}
+    <RecentlyViewed exclude={product.id} />
     </>
   );
 }

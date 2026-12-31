@@ -58,3 +58,19 @@ export const IconGift = ({ className = "h-6 w-6" }: P) => (
 export const IconPackage = ({ className = "h-6 w-6" }: P) => (
   <svg {...base} className={className}><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m12 12 8-4.5M12 12v9M12 12 4 7.5" /><path d="m16 5.25-8 4.5" /></svg>
 );
+export const IconHeart = ({ className = "h-5 w-5", filled = false }: P & { filled?: boolean }) => (
+  <svg {...base} fill={filled ? "currentColor" : "none"} className={className}>
+    <path d="M12 20.4s-7.5-4.7-9.2-9.2C1.6 8 3.6 4.8 6.9 4.5c2-.2 3.8.8 5.1 2.4 1.3-1.6 3.1-2.6 5.1-2.4 3.3.3 5.3 3.5 4.1 6.7-1.7 4.5-9.2 9.2-9.2 9.2Z" />
+  </svg>
+);
+export const IconMessage = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L4 20l1.1-4.3A8.5 8.5 0 1 1 21 11.5Z" />
+  </svg>
+);
+export const IconClock = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </svg>
+);

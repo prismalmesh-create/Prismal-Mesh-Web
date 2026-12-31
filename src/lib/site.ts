@@ -3,6 +3,27 @@ import { FREE_SHIPPING_FROM, SHIPPING_FEE } from "./products";
 // Correo oficial de la tienda.
 export const CONTACT_EMAIL = "prismalmesh@gmail.com";
 
+// Número de WhatsApp de atención a clientes (10 dígitos en México, ej. "2221234567").
+// Si se deja vacío, los botones de consulta abren correo electrónico automáticamente.
+export const WHATSAPP_PHONE = "";
+
+export const ESTIMATED_PICKUP_TEXT =
+  "Listo para recoger en 24 a 48 h hábiles al confirmarse tu pago (te avisamos por WhatsApp).";
+
+export const WARRANTY_TEXT =
+  "Compra protegida: si llega dañado o distinto a lo publicado, lo cambiamos o devolvemos en tu punto dentro de los primeros 7 días.";
+
+export function supportHref(message: string, subject = "Consulta Prismal Mesh"): { href: string; isWhatsApp: boolean } {
+  const digits = WHATSAPP_PHONE.replace(/\D/g, "");
+  if (/^\d{10}$/.test(digits)) {
+    return { href: `https://wa.me/52${digits}?text=${encodeURIComponent(message)}`, isWhatsApp: true };
+  }
+  return {
+    href: `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`,
+    isWhatsApp: false,
+  };
+}
+
 export const NAV = [
   { href: "/", label: "Inicio" },
   { href: "/tienda/", label: "Tienda" },

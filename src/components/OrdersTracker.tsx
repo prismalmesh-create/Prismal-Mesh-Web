@@ -6,8 +6,9 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/config";
 import { loadSavedOrders, removeOrderRef, saveOrderRef, type SavedOrderRef } from "@/lib/myOrders";
 import { formatMXN } from "@/lib/products";
 import { puntoPorId } from "@/lib/puntos";
+import { supportHref } from "@/lib/site";
 import { isValidMxPhone, normalizeMxPhone } from "@/lib/text";
-import { IconCheck, IconPackage, IconSearch, IconStore, IconTrash } from "./Icons";
+import { IconCheck, IconMessage, IconPackage, IconSearch, IconStore, IconTrash } from "./Icons";
 
 type TrackedItem = { name: string; qty: number; price: number };
 type TrackedOrder = {
@@ -273,6 +274,26 @@ function OrderTrackingCard({ entry, onRemove }: { entry: CardEntry; onRemove: ()
               </ul>
             </div>
           )}
+
+          {(() => {
+            const help = supportHref(
+              `Hola, tengo una duda sobre mi pedido #${order.folio}.`,
+              `Consulta sobre pedido #${order.folio}`,
+            );
+            return (
+              <div className="mt-4 border-t border-white/10 pt-3">
+                <a
+                  href={help.href}
+                  target={help.isWhatsApp ? "_blank" : undefined}
+                  rel={help.isWhatsApp ? "noopener noreferrer" : undefined}
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-brand-gold/35 px-4 text-xs font-medium text-brand-ivory/85 transition-colors hover:border-brand-goldLight hover:text-brand-goldLight"
+                >
+                  <IconMessage className="h-4 w-4 text-brand-gold" />
+                  {help.isWhatsApp ? "Consultar por WhatsApp" : "¿Duda con este pedido? Escríbenos"}
+                </a>
+              </div>
+            );
+          })()}
         </>
       ) : null}
     </article>

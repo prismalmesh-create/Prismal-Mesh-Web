@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { CartProvider } from "@/components/CartProvider";
 import { CatalogProvider } from "@/components/CatalogProvider";
+import { SavedListsProvider } from "@/components/SavedListsProvider";
 import { AddedToast, CartDrawer } from "@/components/CartUI";
 import NativeBridge from "@/components/NativeBridge";
 
@@ -48,12 +49,14 @@ export default function RootLayout({
       </head>
       <body>
         <CatalogProvider>
-          <CartProvider>
-            <NativeBridge />
-            {children}
-            <CartDrawer />
-            <AddedToast />
-          </CartProvider>
+          <SavedListsProvider>
+            <CartProvider>
+              <NativeBridge />
+              {children}
+              <CartDrawer />
+              <AddedToast />
+            </CartProvider>
+          </SavedListsProvider>
         </CatalogProvider>
       </body>
     </html>

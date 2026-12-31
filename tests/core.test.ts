@@ -9,6 +9,8 @@ import { parseDescripcion } from "../src/lib/descripcion";
 import { sanitizeCart } from "../src/components/CartProvider";
 import { sanitizeSavedOrders } from "../src/lib/myOrders";
 import { sanitizeSavedCustomer } from "../src/lib/customerProfile";
+import { pushRecentId, sanitizeIdList, toggleId } from "../src/lib/savedLists";
+import { supportHref } from "../src/lib/site";
 
 test("normalizeMxPhone accepts 10-digit, formatted, +52 and 521 numbers", () => {
   assert.equal(normalizeMxPhone("2221234567"), "2221234567");
@@ -140,4 +142,18 @@ test("0010_offers_and_coupons.sql defines validar_cupon and coupon tracking", ()
   assert.match(sql, /create or replace function public\.validar_cupon/i);
   assert.match(sql, /grant execute on function public\.validar_cupon\(text, numeric, numeric\) to anon, authenticated, service_role/i);
   assert.match(sql, /p_order_id uuid,\s*p_payment_id text,\s*p_mp_status text,\s*p_new_status text/i);
+});
+
+test("savedLists helpers sanitize, toggle favorites, and order recently viewed", () => {
+  assert.deepEqual(sanitizeIdList([" a ", "b", "a", "", 123, "c"], 2), ["a", "b"]);
+  assert.deepEqual(toggleId(["a", "b"], "c", 3), ["c", "a", "b"]);
+  assert.deepEqual(toggleId(["a", "b"], "a", 3), ["b"]);
+  assert.deepEqual(pushRecentId(["a", "b", "c"], "b", 3), ["b", "a", "c"]);
+  assert.deepEqual(pushRecentId(["a", "b", "c"], "d", 3), ["d", "a", "b"]);
+});
+
+test("supportHref builds valid mailto or WhatsApp link", () => {
+  const res = supportHref("Hola pedido #A1B2C3", "Pedido #A1B2C3");
+  assert.ok(res.href.startsWith("mailto:") || res.href.startsWith("https://wa.me/52"));
+  assert.match(res.href, /A1B2C3/);
 });
