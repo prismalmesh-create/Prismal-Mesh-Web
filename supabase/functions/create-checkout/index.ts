@@ -385,7 +385,7 @@ Deno.serve(async (req) => {
         expiration_date_from: now.toISOString(),
         expiration_date_to: expiresAt.toISOString(),
         external_reference: orderId,
-        notification_url: `${SB_URL}/functions/v1/mp-webhook`,
+        notification_url: `${SB_URL}/functions/v1/mp-webhook?source_news=webhooks`,
       }),
     });
   } catch (err) {
