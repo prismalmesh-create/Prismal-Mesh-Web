@@ -7,6 +7,7 @@ import { FREE_SHIPPING_FROM, MAX_QTY, SHIPPING_FEE } from "../src/lib/products";
 import { PUNTOS, costoPunto } from "../src/lib/puntos";
 import { parseDescripcion } from "../src/lib/descripcion";
 import { sanitizeCart } from "../src/components/CartProvider";
+import { sanitizeSavedOrders } from "../src/lib/myOrders";
 
 test("normalizeMxPhone accepts 10-digit, formatted, +52 and 521 numbers", () => {
   assert.equal(normalizeMxPhone("2221234567"), "2221234567");
@@ -75,4 +76,28 @@ test("create-checkout PUNTOS and shipping constants stay in sync with frontend",
       `El punto "${p.id}" en src/lib/puntos.ts no coincide con supabase/functions/create-checkout/index.ts`,
     );
   }
+});
+
+test("sanitizeSavedOrders normalizes folios, deduplicates and drops invalid entries", () => {
+  const cleaned = sanitizeSavedOrders([
+    { folio: "#a1b2c3", phone: "2221234567", createdAt: "2026-12-30T00:00:00.000Z", total: 299, punto: "tepeaca" },
+    { folio: "A1B2C3", phone: "2221234567", createdAt: "2026-12-30T01:00:00.000Z", total: 299 },
+    { folio: "not-hex", phone: "2221234567" },
+    { folio: "DEF456", phone: "" },
+    null,
+    { folio: "def456", phone: "2229998888", createdAt: "2026-12-30T02:00:00.000Z", total: Number.NaN },
+  ]);
+  assert.equal(cleaned.length, 2);
+  assert.equal(cleaned[0].folio, "A1B2C3");
+  assert.equal(cleaned[0].total, 299);
+  assert.equal(cleaned[1].folio, "DEF456");
+  assert.equal(cleaned[1].total, undefined);
+});
+
+test("0009_order_tracking.sql defines secure consultar_pedido RPC", () => {
+  const sqlPath = path.join(process.cwd(), "supabase/migrations/0009_order_tracking.sql");
+  const sql = fs.readFileSync(sqlPath, "utf8");
+  assert.match(sql, /create or replace function public\.consultar_pedido\(p_folio text, p_phone text\)/i);
+  assert.match(sql, /security definer/i);
+  assert.match(sql, /grant execute on function public\.consultar_pedido\(text, text\) to anon, authenticated, service_role/i);
 });

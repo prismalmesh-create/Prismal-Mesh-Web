@@ -243,28 +243,16 @@ Al subir fotos (admin y aliados) la primera foto (portada) se revisa en el naveg
 - **Avisos**: sombras grises, producto muy pequeño o tocando los bordes.
 - **"Blanquear fondo automáticamente"** (activado por defecto): convierte en blanco puro el fondo casi blanco de fotos de celular sin tocar los colores del producto.
 
-## Endurecimiento de producción y pagos con Openpay (migraciones `0008` y `0009`)
+## Endurecimiento de producción (migración `0008`)
 
-- **Migración `0008_hardening_payments_suppliers.sql`**: agrega `GRANT` faltantes a `service_role`, valida `price > 0`, categorías y URLs de fotos de aliados, oculta productos de aliados desactivados, liquida pagos de forma atómica (`procesar_pago_mp` con `FOR UPDATE` y `stock_deducted`), agrega rate limiting en `create-checkout` (`check_rate_limit`) y calcula saldos de aliados en SQL sin truncamiento (`resumen_aliados`, `mi_resumen_ventas`).
-- **Migración `0009_openpay_support.sql`**: agrega la tabla `openpay_webhook_verifications` (para leer el código de verificación de Openpay) y el alias `procesar_pago`.
-- **Configuración de Openpay México** (proyecto Supabase `crmytelmpleisfdfrxzu`):
-  1. En **Openpay Dashboard → Credenciales de API**, copia tu `MERCHANT_ID` y tu llave privada (`sk_...`).
-  2. Configura los secretos en Supabase (usa `OPENPAY_SANDBOX=true` para pruebas y `false` en producción):
-     ```bash
-     supabase secrets set \
-       OPENPAY_MERCHANT_ID="<tu_merchant_id>" \
-       OPENPAY_PRIVATE_KEY="<tu_llave_privada>" \
-       OPENPAY_SANDBOX="true" \
-       OPENPAY_WEBHOOK_USER="<usuario_basic>" \
-       OPENPAY_WEBHOOK_PASS="<password_basic>" \
-       SITE_URL="https://prismalmesh.com" \
-       --project-ref crmytelmpleisfdfrxzu
-     ```
-  3. Despliega las funciones:
+- **Migración `0008_hardening_payments_suppliers.sql`**: agrega `GRANT` faltantes a `service_role`, valida `price > 0`, categorías y URLs de fotos de aliados, oculta productos de aliados desactivados, liquida pagos de Mercado Pago de forma atómica (`procesar_pago_mp` con `FOR UPDATE` y `stock_deducted`), agrega rate limiting en `create-checkout` (`check_rate_limit`) y calcula saldos de aliados en SQL sin truncamiento (`resumen_aliados`, `mi_resumen_ventas`).
+- **Despliegue de funciones de Supabase** (proyecto `crmytelmpleisfdfrxzu`):
+  1. Configura la clave secreta de Webhooks de Mercado Pago (*Tus integraciones → Webhooks*):
+     `supabase secrets set MP_WEBHOOK_SECRET="<tu_clave>" --project-ref crmytelmpleisfdfrxzu`
+  2. Despliega las funciones actualizadas:
      `supabase functions deploy create-checkout --no-verify-jwt --project-ref crmytelmpleisfdfrxzu`
-     `supabase functions deploy openpay-webhook --no-verify-jwt --project-ref crmytelmpleisfdfrxzu`
+     `supabase functions deploy mp-webhook --no-verify-jwt --project-ref crmytelmpleisfdfrxzu`
      `supabase functions deploy crear-aliado --project-ref crmytelmpleisfdfrxzu`
-  4. En **Openpay Dashboard → Perfil → Webhooks → +Agregar Webhook**: registra `https://crmytelmpleisfdfrxzu.supabase.co/functions/v1/openpay-webhook` con tu usuario/contraseña HTTP Basic. Openpay enviará un código que quedará guardado en la tabla `openpay_webhook_verifications` (solo visible para admins) para pegarlo en **Verificar**.
 
 ## App de Android en Google Play
 
@@ -273,5 +261,5 @@ Al subir fotos (admin y aliados) la primera foto (portada) se revisa en el naveg
 - **Firmar:** con la llave de subida `prismal-mesh-upload.jks` (alias `prismalmesh`), guardada en privado (nunca en GitHub):
   `jarsigner -keystore prismal-mesh-upload.jks -sigalg SHA256withRSA -digestalg SHA-256 prismal-mesh-sin-firmar.aab prismalmesh`
   `jarsigner -verify -strict prismal-mesh-sin-firmar.aab`
-- **Android App Links:** `public/.well-known/assetlinks.json` permite que Openpay (Chrome Custom Tabs) regrese directo a la app. Recuerda agregar ahí la huella SHA-256 de *Play App Signing* desde Play Console → *Configuración → Firma de apps*.
+- **Android App Links:** `public/.well-known/assetlinks.json` permite que Mercado Pago (Chrome Custom Tabs) regrese directo a la app. Recuerda agregar ahí la huella SHA-256 de *Play App Signing* desde Play Console → *Configuración → Firma de apps*.
 - **Estado:** versión 1.0 publicada en **Prueba cerrada (Alpha)**, solo México, el 29/dic/2026. La siguiente compilación lleva `versionCode 2` (`1.1.0`). Imágenes y capturas de la ficha en `play-store/`.

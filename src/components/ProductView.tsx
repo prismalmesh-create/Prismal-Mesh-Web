@@ -156,7 +156,7 @@ function Detail() {
           </li>
           <li className="flex items-start gap-3">
             <IconShield className="h-6 w-6 shrink-0 text-brand-gold" />
-            <span>Pago seguro con Openpay: tarjeta, transferencia o efectivo.</span>
+            <span>Pago seguro con Mercado Pago: tarjeta, transferencia o efectivo.</span>
           </li>
         </ul>
       </div>

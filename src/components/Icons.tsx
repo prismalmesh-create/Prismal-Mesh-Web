@@ -55,3 +55,6 @@ export const IconShield = ({ className = "h-6 w-6" }: P) => (
 export const IconGift = ({ className = "h-6 w-6" }: P) => (
   <svg {...base} className={className}><rect x="3.5" y="8.5" width="17" height="4" rx="1" /><path d="M5 12.5V20h14v-7.5M12 8.5V20" /><path d="M12 8.5C10.5 5 7 5 7 7s3 1.5 5 1.5ZM12 8.5c1.5-3.5 5-3.5 5-1.5s-3 1.5-5 1.5Z" /></svg>
 );
+export const IconPackage = ({ className = "h-6 w-6" }: P) => (
+  <svg {...base} className={className}><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m12 12 8-4.5M12 12v9M12 12 4 7.5" /><path d="m16 5.25-8 4.5" /></svg>
+);

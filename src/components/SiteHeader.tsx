@@ -68,7 +68,7 @@ export default function SiteHeader() {
               key={n.href}
               href={n.href}
               aria-current={isActive(n.href) ? "page" : undefined}
-              className={`flex h-11 items-center rounded-full px-3.5 transition-colors lg:px-4 ${
+              className={`flex h-11 items-center whitespace-nowrap rounded-full px-3 transition-colors lg:px-4 ${
                 isActive(n.href) ? "bg-brand-gold/15 text-brand-goldLight" : "text-brand-ivory/85 hover:text-brand-goldLight"
               }`}
             >

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
-import { IconCart, IconHome, IconMail, IconStore, IconUsers } from "./Icons";
+import { IconCart, IconHome, IconMail, IconPackage, IconStore } from "./Icons";
 
 // Barra inferior para celular y para la app: los botones quedan al alcance del pulgar.
 export default function BottomNav() {
@@ -65,7 +65,7 @@ export default function BottomNav() {
           </span>
           <span>Carrito</span>
         </button>
-        {link("/nosotros/", "Nosotros", IconUsers)}
+        {link("/pedidos/", "Compras", IconPackage)}
         {link("/contacto/", "Contacto", IconMail)}
       </div>
     </nav>

@@ -8,6 +8,7 @@ import type { Product } from "@/lib/products";
 import { FREE_SHIPPING_FROM, MAX_QTY, formatMXN } from "@/lib/products";
 import { costoPunto, costoTexto, hayCostoRecogida, puntoPorId, puntosActivos } from "@/lib/puntos";
 import { openCheckoutUrl } from "@/lib/native";
+import { saveOrderRef } from "@/lib/myOrders";
 import { isValidMxPhone, normalizeMxPhone } from "@/lib/text";
 import { IconCart, IconCheck, IconClose, IconMinus, IconPlus, IconTrash } from "./Icons";
 
@@ -42,7 +43,7 @@ const TOP: FieldDef[] = [
     autoComplete: "email",
     inputMode: "email",
     maxLength: 120,
-    hint: "Para identificar tu compra y tu comprobante de pago de Openpay.",
+    hint: "Para identificar tu compra y tu comprobante de Mercado Pago.",
   },
   {
     key: "phone",
@@ -288,7 +289,7 @@ export function CartDrawer() {
       clearTimeout(timer);
     }
 
-    let data: { url?: string; error?: string } = {};
+    let data: { url?: string; orderId?: string; error?: string } = {};
     try {
       data = await res.json();
     } catch {
@@ -305,13 +306,23 @@ export function CartDrawer() {
       setStatus("error");
       return;
     }
+    if (data.orderId) {
+      saveOrderRef({
+        folio: data.orderId.slice(0, 6).toUpperCase(),
+        orderId: data.orderId,
+        phone: normalizeMxPhone(customer.phone),
+        createdAt: new Date().toISOString(),
+        total: total + envio,
+        punto: customer.punto,
+      });
+    }
     try {
       await openCheckoutUrl(data.url);
       // En Android con Chrome Custom Tabs la vista sigue montada en segundo plano: reactivar el botón si el usuario regresa sin pagar.
       setStatus("idle");
     } catch (err) {
       console.error("Pago: URL inválida o fallo al abrir navegador", err);
-      setError("No pudimos abrir la ventana de Openpay. Inténtalo de nuevo.");
+      setError("No pudimos abrir la ventana de Mercado Pago. Inténtalo de nuevo.");
       setStatus("error");
     }
   }
@@ -356,7 +367,7 @@ export function CartDrawer() {
             <p className="text-xs text-brand-gray">
               {step === "cart"
                 ? `${count} ${count === 1 ? "producto" : "productos"}`
-                : "Paso 2 de 2 · después pagas en Openpay"}
+                : "Paso 2 de 2 · después pagas en Mercado Pago"}
             </p>
           </div>
           <button
@@ -560,7 +571,7 @@ export function CartDrawer() {
                     disabled={status === "loading" || !punto}
                     className="h-14 flex-1 rounded-full bg-brand-black text-lg font-medium text-brand-ivory transition-colors hover:bg-brand-goldDark disabled:opacity-60"
                   >
-                    {status === "loading" ? "Abriendo el pago…" : "Pagar con Openpay"}
+                    {status === "loading" ? "Abriendo el pago…" : "Pagar con Mercado Pago"}
                   </button>
                 </div>
               )}
