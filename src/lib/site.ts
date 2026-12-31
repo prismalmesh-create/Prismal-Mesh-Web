@@ -105,6 +105,10 @@ export const faqs = [
     a: "Puedes armar tu carrito, pero pide a tu mamá, papá o un adulto de confianza que haga el pago y recoja el pedido contigo.",
   },
   {
+    q: "¿Qué pasa si mi producto llega dañado o equivocado?",
+    a: "Tienes 7 días naturales desde la entrega para reportarlo con tu folio y foto. Lo cambiamos sin costo o te reembolsamos a tu tarjeta (productos de skincare, belleza y suplementos deben conservar su sello cerrado salvo daño de origen). Consulta todos los detalles en Cambios y devoluciones.",
+  },
+  {
     q: "Tengo una duda sobre un producto o mi pedido",
     a: "Escríbenos a prismalmesh@gmail.com y te contesta una persona.",
   },

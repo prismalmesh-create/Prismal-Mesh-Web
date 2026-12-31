@@ -844,6 +844,10 @@ export function CartDrawer() {
                   Pago seguro con tarjeta de débito o crédito. Al continuar aceptas nuestro{" "}
                   <Link href="/privacidad/" onClick={() => setOpen(false)} className="underline underline-offset-2">
                     aviso de privacidad
+                  </Link>{" "}
+                  y{" "}
+                  <Link href="/devoluciones/" onClick={() => setOpen(false)} className="underline underline-offset-2">
+                    política de devoluciones
                   </Link>
                   .
                 </p>
