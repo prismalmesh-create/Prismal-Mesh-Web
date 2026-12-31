@@ -8,6 +8,7 @@ import { PUNTOS, costoPunto } from "../src/lib/puntos";
 import { parseDescripcion } from "../src/lib/descripcion";
 import { sanitizeCart } from "../src/components/CartProvider";
 import { sanitizeSavedOrders } from "../src/lib/myOrders";
+import { sanitizeSavedCustomer } from "../src/lib/customerProfile";
 
 test("normalizeMxPhone accepts 10-digit, formatted, +52 and 521 numbers", () => {
   assert.equal(normalizeMxPhone("2221234567"), "2221234567");
@@ -100,4 +101,25 @@ test("0009_order_tracking.sql defines secure consultar_pedido RPC", () => {
   assert.match(sql, /create or replace function public\.consultar_pedido\(p_folio text, p_phone text\)/i);
   assert.match(sql, /security definer/i);
   assert.match(sql, /grant execute on function public\.consultar_pedido\(text, text\) to anon, authenticated, service_role/i);
+});
+
+test("sanitizeSavedCustomer validates fields and drops inactive pickup points", () => {
+  const valid = sanitizeSavedCustomer(
+    { name: "  Ana Pérez ", email: " ANA@MAIL.COM ", phone: "2221234567", punto: "tepeaca" },
+    ["san-nicolas", "tepeaca"],
+  );
+  assert.deepEqual(valid, {
+    name: "Ana Pérez",
+    email: "ana@mail.com",
+    phone: "2221234567",
+    punto: "tepeaca",
+  });
+
+  const droppedPunto = sanitizeSavedCustomer(
+    { name: "Ana", email: "", phone: "2221234567", punto: "punto-inactivo" },
+    ["san-nicolas"],
+  );
+  assert.equal(droppedPunto?.punto, "");
+  assert.equal(sanitizeSavedCustomer({}, ["san-nicolas"]), null);
+  assert.equal(sanitizeSavedCustomer("bad", ["san-nicolas"]), null);
 });

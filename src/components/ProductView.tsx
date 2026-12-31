@@ -10,12 +10,12 @@ import ProductGrid from "@/components/ProductGrid";
 import { parseDescripcion } from "@/lib/descripcion";
 import { shareProduct } from "@/lib/native";
 import { CATEGORY_LABEL, FREE_SHIPPING_FROM, formatMXN, type Category } from "@/lib/products";
-import { IconBack, IconPlus, IconShare, IconShield, IconStore } from "@/components/Icons";
+import { IconBack, IconCart, IconPlus, IconShare, IconShield, IconStore } from "@/components/Icons";
 import { LUGARES_TEXTO, hayCostoRecogida } from "@/lib/puntos";
 
 function Detail() {
   const id = useSearchParams().get("id");
-  const { add, items } = useCart();
+  const { add, buyNow, items } = useCart();
   const { products, status, reload } = useCatalog();
   const [shareNote, setShareNote] = useState("");
   const product = products.find((p) => p.id === id);
@@ -128,16 +128,31 @@ function Detail() {
           </ul>
         )}
 
-        {/* Computadora: botón en la columna. Celular: barra fija abajo, al alcance del pulgar. */}
-        <button
-          type="button"
-          disabled={soldOut}
-          onClick={() => add(product.id)}
-          className="mt-8 hidden h-14 items-center justify-center gap-2 rounded-full bg-brand-gold px-12 text-lg font-semibold text-brand-black transition hover:bg-brand-goldLight active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-gold md:flex"
-        >
-          {!soldOut && <IconPlus />}
-          {label}
-        </button>
+        {/* Computadora: botones en la columna. Celular: barra fija abajo, al alcance del pulgar. */}
+        <div className="mt-8 hidden flex-wrap gap-3 md:flex">
+          {!soldOut && (
+            <button
+              type="button"
+              onClick={() => buyNow(product.id)}
+              className="flex h-14 items-center justify-center rounded-full bg-brand-gold px-10 text-lg font-semibold text-brand-black transition hover:bg-brand-goldLight active:scale-[0.98]"
+            >
+              Comprar ahora
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={soldOut}
+            onClick={() => add(product.id)}
+            className={`flex h-14 items-center justify-center gap-2 rounded-full px-8 text-base font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+              soldOut
+                ? "bg-brand-gold text-brand-black"
+                : "border border-brand-gold/55 text-brand-goldLight hover:border-brand-goldLight hover:bg-brand-gold/10"
+            }`}
+          >
+            {!soldOut && <IconPlus />}
+            {label}
+          </button>
+        </div>
 
         <ul className="mt-6 space-y-3 rounded-2xl border border-brand-gold/20 p-4 text-sm text-brand-ivory/85">
           <li className="flex items-start gap-3">
@@ -162,20 +177,38 @@ function Detail() {
       </div>
 
       <div className="fixed inset-x-0 bottom-[calc(4rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] z-20 border-t border-brand-gold/25 bg-brand-black/95 px-4 py-3 backdrop-blur md:hidden">
-        <div className="mx-auto flex max-w-lg items-center gap-3">
-          <div className="min-w-0">
-            <p className="font-display text-2xl leading-none text-brand-goldLight">{formatMXN(product.price)}</p>
-            {inCart > 0 && <p className="mt-1 text-xs text-brand-ivory/75">{inCart} en tu carrito</p>}
-          </div>
-          <button
-            type="button"
-            disabled={soldOut}
-            onClick={() => add(product.id)}
-            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand-gold font-semibold text-brand-black transition active:scale-[0.98] disabled:opacity-50"
-          >
-            {!soldOut && <IconPlus />}
-            {soldOut ? "Agotado" : "Agregar al carrito"}
-          </button>
+        <div className="mx-auto flex max-w-lg items-center gap-2.5">
+          {soldOut ? (
+            <>
+              <p className="font-display text-2xl leading-none text-brand-goldLight">{formatMXN(product.price)}</p>
+              <button
+                type="button"
+                disabled
+                className="flex h-12 flex-1 items-center justify-center rounded-full bg-brand-gold font-semibold text-brand-black opacity-50"
+              >
+                Agotado
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => add(product.id)}
+                aria-label={label}
+                className="flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand-gold/55 px-4 text-sm font-semibold text-brand-goldLight transition active:scale-[0.98]"
+              >
+                <IconCart className="h-5 w-5" />
+                <span>{inCart > 0 ? `+1 (${inCart})` : "Carrito"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => buyNow(product.id)}
+                className="flex h-12 flex-1 items-center justify-center rounded-full bg-brand-gold px-4 text-base font-semibold text-brand-black transition active:scale-[0.98]"
+              >
+                Comprar · {formatMXN(product.price)}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

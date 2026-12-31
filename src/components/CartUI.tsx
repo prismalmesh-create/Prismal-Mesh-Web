@@ -8,6 +8,7 @@ import type { Product } from "@/lib/products";
 import { FREE_SHIPPING_FROM, MAX_QTY, formatMXN } from "@/lib/products";
 import { costoPunto, costoTexto, hayCostoRecogida, puntoPorId, puntosActivos } from "@/lib/puntos";
 import { openCheckoutUrl } from "@/lib/native";
+import { clearCustomerProfile, loadSavedCustomer, saveCustomerProfile } from "@/lib/customerProfile";
 import { saveOrderRef } from "@/lib/myOrders";
 import { isValidMxPhone, normalizeMxPhone } from "@/lib/text";
 import { IconCart, IconCheck, IconClose, IconMinus, IconPlus, IconTrash } from "./Icons";
@@ -208,13 +209,28 @@ function FreeShippingBar({ total }: { total: number }) {
 }
 
 export function CartDrawer() {
-  const { items, total, count, open, setOpen, setQty } = useCart();
+  const { items, total, count, open, setOpen, step: rawStep, setStep, setQty } = useCart();
+  const step = CHECKOUT_URL ? rawStep : "cart";
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [error, setError] = useState("");
   const [customer, setCustomer] = useState<Customer>(EMPTY);
-  const [step, setStep] = useState<"cart" | "datos">("cart");
+  const [remember, setRemember] = useState(true);
+  const [hasSaved, setHasSaved] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const saved = loadSavedCustomer(puntosActivos.map((p) => p.id));
+    if (saved) {
+      setCustomer({
+        name: saved.name,
+        email: saved.email,
+        phone: saved.phone,
+        punto: saved.punto || EMPTY.punto,
+      });
+      setHasSaved(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -231,15 +247,14 @@ export function CartDrawer() {
 
   useEffect(() => {
     if (!open) {
-      setStep("cart");
       setStatus("idle");
       setError("");
     }
   }, [open]);
 
   useEffect(() => {
-    if (items.length === 0) setStep("cart");
-  }, [items.length]);
+    if (open && items.length === 0) setStep("cart");
+  }, [open, items.length, setStep]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -255,6 +270,19 @@ export function CartDrawer() {
       setStatus("error");
       return;
     }
+    const cleanedCustomer = {
+      ...customer,
+      name: customer.name.trim(),
+      email: customer.email.trim().toLowerCase(),
+      phone: normalizeMxPhone(customer.phone),
+    };
+    if (remember) {
+      saveCustomerProfile(cleanedCustomer);
+      setHasSaved(true);
+    } else {
+      clearCustomerProfile();
+      setHasSaved(false);
+    }
     setStatus("loading");
     setError("");
     const controller = new AbortController();
@@ -267,12 +295,7 @@ export function CartDrawer() {
         signal: controller.signal,
         body: JSON.stringify({
           items: items.map((i) => ({ id: i.product.id, qty: i.qty })),
-          customer: {
-            ...customer,
-            name: customer.name.trim(),
-            email: customer.email.trim().toLowerCase(),
-            phone: normalizeMxPhone(customer.phone),
-          },
+          customer: cleanedCustomer,
         }),
       });
     } catch (err) {
@@ -463,6 +486,40 @@ export function CartDrawer() {
                 CHECKOUT_URL && (
                   <fieldset className="grid grid-cols-2 gap-x-3 gap-y-4 pb-6 pt-4">
                     <legend className="sr-only">Datos de contacto y punto de recogida</legend>
+                    <div className="col-span-2 flex items-center justify-between gap-2 rounded-xl border border-brand-black/10 bg-white px-3.5 py-2.5 text-xs">
+                      <span className="truncate text-brand-black/80">
+                        <strong className="text-brand-black">
+                          {count} {count === 1 ? "producto" : "productos"}:
+                        </strong>{" "}
+                        {items.map((i) => (i.qty > 1 ? `${i.qty}× ${i.product.name}` : i.product.name)).join(", ")}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setStep("cart")}
+                        className="shrink-0 font-semibold text-brand-goldDark underline underline-offset-2"
+                      >
+                        Editar
+                      </button>
+                    </div>
+                    {hasSaved && (
+                      <div className="col-span-2 flex items-center justify-between gap-2 rounded-xl border border-green-700/20 bg-green-700/10 px-3.5 py-2 text-xs text-green-900">
+                        <span className="flex items-center gap-1.5 font-medium">
+                          <IconCheck className="h-4 w-4 shrink-0 text-green-700" />
+                          Datos recordados en este dispositivo
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearCustomerProfile();
+                            setCustomer(EMPTY);
+                            setHasSaved(false);
+                          }}
+                          className="shrink-0 font-semibold underline underline-offset-2 hover:text-brand-black"
+                        >
+                          Borrar
+                        </button>
+                      </div>
+                    )}
                     <div className="col-span-2" role="radiogroup" aria-label="¿Dónde quieres recoger tu pedido?">
                       <p className="text-sm font-medium text-brand-black/80">¿Dónde quieres recoger tu pedido?</p>
                       <div className="mt-2 grid gap-2">
@@ -524,6 +581,15 @@ export function CartDrawer() {
                       </div>
                     )}
                     {TOP.map(renderField)}
+                    <label className="col-span-2 flex cursor-pointer items-start gap-2.5 pt-1 text-xs text-brand-black/80">
+                      <input
+                        type="checkbox"
+                        checked={remember}
+                        onChange={(e) => setRemember(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-brand-goldDark"
+                      />
+                      <span>Recordar mis datos en este dispositivo para comprar más rápido la próxima vez.</span>
+                    </label>
                   </fieldset>
                 )
               )}

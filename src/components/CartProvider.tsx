@@ -8,13 +8,18 @@ type Lines = Record<string, number>;
 type Item = { product: Product; qty: number };
 export type Added = { name: string; image?: string; key: number };
 
+export type CartStep = "cart" | "datos";
+
 type CartContextValue = {
   items: Item[];
   count: number;
   total: number;
   open: boolean;
   setOpen: (v: boolean) => void;
+  step: CartStep;
+  setStep: (s: CartStep) => void;
   add: (id: string) => void;
+  buyNow: (id: string) => void;
   setQty: (id: string, qty: number) => void;
   clear: () => void;
   // Último producto agregado: se muestra un aviso breve en vez de abrir el carrito.
@@ -41,10 +46,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const { products, status } = useCatalog();
   const [lines, setLines] = useState<Lines>({});
   const [loaded, setLoaded] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpenRaw] = useState(false);
+  const [step, setStep] = useState<CartStep>("cart");
   const [added, setAdded] = useState<Added | null>(null);
   // Evita que la hidratación inicial sobreescriba un clear() disparado antes por un hijo (ej. ClearCart en /gracias/).
   const clearedRef = useRef(false);
+
+  const setOpen = useCallback((v: boolean) => {
+    if (!v) setStep("cart");
+    setOpenRaw(v);
+  }, []);
 
   useEffect(() => {
     if (!clearedRef.current) {
@@ -68,7 +79,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* ignorar */
     }
-  }, []);
+  }, [setOpen]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -79,16 +90,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [lines, loaded]);
 
-  // Al presionar Atrás en Android con el carrito abierto, cerrar el carrito en lugar de salir de la app.
+  // Al presionar Atrás en Android con el carrito abierto, volver al paso anterior o cerrar el carrito.
   useEffect(() => {
     if (!open) return;
     const onBack = (e: Event) => {
       e.preventDefault();
-      setOpen(false);
+      if (step === "datos") setStep("cart");
+      else setOpen(false);
     };
     window.addEventListener("prismal:back", onBack);
     return () => window.removeEventListener("prismal:back", onBack);
-  }, [open]);
+  }, [open, step, setOpen]);
 
   // Cuando el catálogo ya cargó, se quitan del carrito los productos que ya no existen.
   useEffect(() => {
@@ -116,6 +128,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (p) setAdded({ name: p.name, image: p.images[0], key: Date.now() });
     },
     [maxFor, products]
+  );
+
+  const buyNow = useCallback(
+    (id: string) => {
+      const max = maxFor(id);
+      if (max <= 0) return;
+      clearedRef.current = false;
+      setAdded(null);
+      setLines((l) => (l[id] && l[id] > 0 ? l : { ...l, [id]: 1 }));
+      setStep("datos");
+      setOpenRaw(true);
+    },
+    [maxFor]
   );
 
   const setQty = useCallback(
@@ -153,13 +178,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       total: items.reduce((n, i) => n + i.qty * i.product.price, 0),
       open,
       setOpen,
+      step,
+      setStep,
       add,
+      buyNow,
       setQty,
       clear,
       added,
       dismissAdded,
     };
-  }, [products, lines, open, add, setQty, clear, added, dismissAdded]);
+  }, [products, lines, open, setOpen, step, add, buyNow, setQty, clear, added, dismissAdded]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
