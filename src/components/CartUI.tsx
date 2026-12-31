@@ -8,6 +8,7 @@ import type { Product } from "@/lib/products";
 import { FREE_SHIPPING_FROM, MAX_QTY, formatMXN } from "@/lib/products";
 import { costoPunto, costoTexto, hayCostoRecogida, puntoPorId, puntosActivos } from "@/lib/puntos";
 import { openCheckoutUrl } from "@/lib/native";
+import { saveOrderRef } from "@/lib/myOrders";
 import { isValidMxPhone, normalizeMxPhone } from "@/lib/text";
 import { IconCart, IconCheck, IconClose, IconMinus, IconPlus, IconTrash } from "./Icons";
 
@@ -288,7 +289,7 @@ export function CartDrawer() {
       clearTimeout(timer);
     }
 
-    let data: { url?: string; error?: string } = {};
+    let data: { url?: string; orderId?: string; error?: string } = {};
     try {
       data = await res.json();
     } catch {
@@ -304,6 +305,16 @@ export function CartDrawer() {
       );
       setStatus("error");
       return;
+    }
+    if (data.orderId) {
+      saveOrderRef({
+        folio: data.orderId.slice(0, 6).toUpperCase(),
+        orderId: data.orderId,
+        phone: normalizeMxPhone(customer.phone),
+        createdAt: new Date().toISOString(),
+        total: total + envio,
+        punto: customer.punto,
+      });
     }
     try {
       await openCheckoutUrl(data.url);

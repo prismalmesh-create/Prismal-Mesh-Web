@@ -6,6 +6,7 @@ export const CONTACT_EMAIL = "prismalmesh@gmail.com";
 export const NAV = [
   { href: "/", label: "Inicio" },
   { href: "/tienda/", label: "Tienda" },
+  { href: "/pedidos/", label: "Mis compras" },
   { href: "/nosotros/", label: "Nosotros" },
   { href: "/contacto/", label: "Contacto" },
 ];
@@ -75,8 +76,8 @@ export const faqs = [
     } Al pagar eliges tu punto y te avisamos por WhatsApp cuando esté listo.`,
   },
   {
-    q: "¿Cómo sé que recibieron mi pedido?",
-    a: "Al terminar el pago te llega la confirmación al correo que escribiste. Por WhatsApp te avisamos cuando tu pedido esté listo para recoger.",
+    q: "¿Cómo sé cómo va mi pedido?",
+    a: "Al terminar el pago te llega el comprobante de Mercado Pago al correo que escribiste, y en la sección «Mis compras» puedes ver en vivo el estado de pago y entrega con tu folio y teléfono. Además te avisamos por WhatsApp cuando esté listo para recoger.",
   },
   {
     q: "Soy menor de edad, ¿puedo comprar?",
