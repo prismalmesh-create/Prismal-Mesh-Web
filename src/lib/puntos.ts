@@ -14,6 +14,7 @@ export type Punto = {
   direccion: string; // se publica; vacío = se manda por WhatsApp (punto privado)
   horario: { dias: string; horas: string }[];
   nota?: string;
+  tiempo: string; // tiempo estimado para tener listo el pedido
   cobra: boolean; // true = cuesta SHIPPING_FEE si la compra es menor a FREE_SHIPPING_FROM
   activo: boolean;
 };
@@ -23,13 +24,12 @@ export const PUNTOS: Punto[] = [
     id: "san-nicolas",
     lugar: "San Nicolás",
     negocio: "Mostrador Prismal Mesh",
-    direccion: "", // privado: la ubicación exacta se manda por WhatsApp
+    direccion: "4 Oriente 444, San Nicolás Zoyapetlayoca",
     horario: [
-      { dias: "Lunes, jueves y viernes", horas: "4:00 a 8:00 pm" },
-      { dias: "Miércoles", horas: "5:00 a 8:00 pm" },
-      // Sábado y domingo: pendiente de confirmar.
+      { dias: "Sábado a jueves", horas: "4:00 a 8:00 pm" },
     ],
-    nota: "Martes cerrado.",
+    nota: "Viernes cerrado.",
+    tiempo: "Entrega el mismo día (en horario de atención)",
     cobra: false,
     activo: true,
   },
@@ -39,6 +39,7 @@ export const PUNTOS: Punto[] = [
     negocio: "", // pendiente: nombre del negocio asociado
     direccion: "", // pendiente
     horario: [], // pendiente
+    tiempo: "Listo en 2 a 3 días hábiles",
     cobra: true,
     activo: false,
   },
@@ -48,6 +49,7 @@ export const PUNTOS: Punto[] = [
     negocio: "", // pendiente
     direccion: "", // pendiente
     horario: [], // pendiente
+    tiempo: "Listo en 2 a 3 días hábiles",
     cobra: true,
     activo: false,
   },

@@ -683,6 +683,7 @@ export function CartDrawer() {
                               <span className="min-w-0 flex-1">
                                 <span className="block font-medium">{pt.lugar}</span>
                                 <span className="block text-xs text-brand-gray">{pt.negocio}</span>
+                                <span className="block text-xs font-medium text-brand-goldDark">{pt.tiempo}</span>
                               </span>
                               <span className={`shrink-0 text-sm font-semibold ${costo === 0 ? "text-green-800" : ""}`}>
                                 {costo === 0 ? "Gratis" : formatMXN(costo)}
@@ -703,6 +704,7 @@ export function CartDrawer() {
                         ) : (
                           <p className="text-brand-gray">Te mandamos la ubicación exacta por WhatsApp.</p>
                         )}
+                        <p className="mt-1 text-xs font-semibold text-brand-goldDark">{punto.tiempo}</p>
                         {punto.horario.length > 0 && (
                           <ul className="mt-1 text-brand-gray">
                             {punto.horario.map((h) => (

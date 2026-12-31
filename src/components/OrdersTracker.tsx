@@ -239,6 +239,7 @@ function OrderTrackingCard({ entry, onRemove }: { entry: CardEntry; onRemove: ()
               <p className="mt-1 text-xs text-brand-ivory/75">
                 {punto.direccion || "Te enviamos la ubicación exacta por WhatsApp en cuanto esté listo."}
               </p>
+              <p className="mt-1 text-xs font-medium text-brand-goldLight/90">{punto.tiempo}</p>
               {punto.horario.length > 0 && (
                 <ul className="mt-1.5 space-y-0.5 text-xs text-brand-ivory/65">
                   {punto.horario.map((h) => (

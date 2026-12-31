@@ -8,7 +8,7 @@ export const CONTACT_EMAIL = "prismalmesh@gmail.com";
 export const WHATSAPP_PHONE = "";
 
 export const ESTIMATED_PICKUP_TEXT =
-  "Listo para recoger en 24 a 48 h hábiles al confirmarse tu pago (te avisamos por WhatsApp).";
+  "En San Nicolás (negocio principal): entrega el mismo día en horario de atención. En puntos de recogida asociados: listo en 2 a 3 días hábiles.";
 
 export const WARRANTY_TEXT =
   "Compra protegida: si llega dañado o distinto a lo publicado, lo cambiamos o devolvemos en tu punto dentro de los primeros 7 días.";

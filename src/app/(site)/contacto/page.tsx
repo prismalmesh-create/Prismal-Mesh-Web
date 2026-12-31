@@ -17,6 +17,7 @@ const cards: { Icon: typeof IconMail; title: string; text: string; href?: string
     text: [
       p.negocio,
       p.direccion || "Ubicación exacta por WhatsApp al confirmar tu pedido",
+      p.tiempo,
       ...p.horario.map((h) => `${h.dias}: ${h.horas}`),
       p.nota ?? "",
       costoTexto(p),
