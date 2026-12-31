@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
 import { useCatalog } from "./CatalogProvider";
+import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/config";
 import type { Product } from "@/lib/products";
 import { FREE_SHIPPING_FROM, MAX_QTY, formatMXN } from "@/lib/products";
 import { costoPunto, costoTexto, hayCostoRecogida, puntoPorId, puntosActivos } from "@/lib/puntos";
@@ -208,6 +209,13 @@ function FreeShippingBar({ total }: { total: number }) {
   );
 }
 
+type AppliedCoupon = {
+  code: string;
+  type: string;
+  discount: number;
+  message: string;
+};
+
 export function CartDrawer() {
   const { items, total, count, open, setOpen, step: rawStep, setStep, setQty } = useCart();
   const step = CHECKOUT_URL ? rawStep : "cart";
@@ -216,8 +224,85 @@ export function CartDrawer() {
   const [customer, setCustomer] = useState<Customer>(EMPTY);
   const [remember, setRemember] = useState(true);
   const [hasSaved, setHasSaved] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponErr, setCouponErr] = useState("");
   const closeRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const punto = puntoPorId(customer.punto);
+  const envio = costoPunto(punto, total);
+  const descuento = appliedCoupon ? appliedCoupon.discount : 0;
+  const totalFinal = Math.max(0, Math.round((total + envio - descuento) * 100) / 100);
+
+  async function validateCouponRpc(rawCode: string, sub: number, ship: number) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/validar_cupon`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({ p_code: rawCode.trim().toUpperCase(), p_subtotal: sub, p_envio: ship }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows: unknown = await res.json();
+    return Array.isArray(rows) && rows[0] ? (rows[0] as Record<string, unknown>) : null;
+  }
+
+  async function applyCoupon(rawCode: string) {
+    const clean = rawCode.trim().toUpperCase();
+    if (!clean) return;
+    setCouponBusy(true);
+    setCouponErr("");
+    try {
+      const row = await validateCouponRpc(clean, total, envio);
+      if (!row || !row.valid) {
+        setAppliedCoupon(null);
+        setCouponErr(String(row?.message ?? "Este cupón no es válido."));
+      } else {
+        setAppliedCoupon({
+          code: String(row.code),
+          type: String(row.type),
+          discount: Math.round(Number(row.discount) * 100) / 100,
+          message: String(row.message ?? "Cupón aplicado"),
+        });
+        setCouponInput("");
+      }
+    } catch {
+      setCouponErr("No pudimos validar el cupón. Revisa tu conexión e inténtalo de nuevo.");
+    } finally {
+      setCouponBusy(false);
+    }
+  }
+
+  // Revalidar el cupón aplicado si cambia el carrito o el punto de recogida.
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    if (items.length === 0) {
+      setAppliedCoupon(null);
+      return;
+    }
+    let alive = true;
+    validateCouponRpc(appliedCoupon.code, total, envio)
+      .then((row) => {
+        if (!alive) return;
+        if (!row || !row.valid) {
+          setAppliedCoupon(null);
+          setCouponErr(String(row?.message ?? "El cupón ya no aplica a este carrito."));
+        } else {
+          const nextDisc = Math.round(Number(row.discount) * 100) / 100;
+          if (nextDisc !== appliedCoupon.discount) {
+            setAppliedCoupon({ ...appliedCoupon, discount: nextDisc });
+          }
+        }
+      })
+      .catch(() => {
+        /* mantener estado local si no hay red; el servidor revalida al pagar */
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total, envio, items.length, appliedCoupon?.code]);
 
   useEffect(() => {
     const saved = loadSavedCustomer(puntosActivos.map((p) => p.id));
@@ -296,6 +381,7 @@ export function CartDrawer() {
         body: JSON.stringify({
           items: items.map((i) => ({ id: i.product.id, qty: i.qty })),
           customer: cleanedCustomer,
+          ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
         }),
       });
     } catch (err) {
@@ -335,7 +421,7 @@ export function CartDrawer() {
         orderId: data.orderId,
         phone: normalizeMxPhone(customer.phone),
         createdAt: new Date().toISOString(),
-        total: total + envio,
+        total: totalFinal,
         punto: customer.punto,
       });
     }
@@ -349,9 +435,6 @@ export function CartDrawer() {
       setStatus("error");
     }
   }
-
-  const punto = puntoPorId(customer.punto);
-  const envio = costoPunto(punto, total);
 
   const renderField = (f: FieldDef) => {
     const hintId = f.hint ? `cart-hint-${f.key}` : undefined;
@@ -472,6 +555,59 @@ export function CartDrawer() {
                   </ul>
                   <div className="pb-5">
                     <FreeShippingBar total={total} />
+                    <div className="mt-3 rounded-xl border border-brand-black/15 bg-white p-3">
+                      <p className="text-xs font-medium text-brand-black/75">¿Tienes un cupón de descuento?</p>
+                      {appliedCoupon ? (
+                        <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-green-700/10 px-3 py-2 text-xs text-green-900">
+                          <span className="font-semibold">
+                            ✓ {appliedCoupon.code} · -{formatMXN(appliedCoupon.discount)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAppliedCoupon(null);
+                              setCouponErr("");
+                            }}
+                            className="font-semibold underline underline-offset-2"
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="mt-2 flex gap-2">
+                          <input
+                            type="text"
+                            maxLength={24}
+                            placeholder="Ej. BIENVENIDO10"
+                            value={couponInput}
+                            onChange={(e) => {
+                              setCouponInput(e.target.value.toUpperCase());
+                              if (couponErr) setCouponErr("");
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                void applyCoupon(couponInput);
+                              }
+                            }}
+                            className="h-10 min-w-0 flex-1 rounded-lg border border-brand-black/25 bg-brand-ivory/40 px-3 text-sm uppercase focus:border-brand-goldDark focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={couponBusy || !couponInput.trim()}
+                            onClick={() => void applyCoupon(couponInput)}
+                            className="h-10 shrink-0 rounded-lg bg-brand-black px-4 text-xs font-semibold text-brand-ivory transition-colors hover:bg-brand-goldDark disabled:opacity-50"
+                          >
+                            {couponBusy ? "…" : "Aplicar"}
+                          </button>
+                        </div>
+                      )}
+                      {couponErr && (
+                        <p role="alert" className="mt-1.5 text-xs text-red-700">
+                          {couponErr}
+                        </p>
+                      )}
+                    </div>
                     <CompletaEnvio total={total} />
                     <button
                       type="button"
@@ -581,6 +717,60 @@ export function CartDrawer() {
                       </div>
                     )}
                     {TOP.map(renderField)}
+                    <div className="col-span-2 rounded-xl border border-brand-black/15 bg-white p-3">
+                      {appliedCoupon ? (
+                        <div className="flex items-center justify-between gap-2 text-xs text-green-900">
+                          <span className="font-semibold">
+                            ✓ Cupón {appliedCoupon.code} (-{formatMXN(appliedCoupon.discount)})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAppliedCoupon(null);
+                              setCouponErr("");
+                            }}
+                            className="font-semibold underline underline-offset-2"
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              maxLength={24}
+                              placeholder="¿Tienes un cupón?"
+                              value={couponInput}
+                              onChange={(e) => {
+                                setCouponInput(e.target.value.toUpperCase());
+                                if (couponErr) setCouponErr("");
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  void applyCoupon(couponInput);
+                                }
+                              }}
+                              className="h-10 min-w-0 flex-1 rounded-lg border border-brand-black/25 bg-brand-ivory/40 px-3 text-sm uppercase focus:border-brand-goldDark focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={couponBusy || !couponInput.trim()}
+                              onClick={() => void applyCoupon(couponInput)}
+                              className="h-10 shrink-0 rounded-lg bg-brand-black px-4 text-xs font-semibold text-brand-ivory hover:bg-brand-goldDark disabled:opacity-50"
+                            >
+                              {couponBusy ? "…" : "Aplicar"}
+                            </button>
+                          </div>
+                          {couponErr && (
+                            <p role="alert" className="mt-1.5 text-xs text-red-700">
+                              {couponErr}
+                            </p>
+                          )}
+                        </>
+                      )}
+                    </div>
                     <label className="col-span-2 flex cursor-pointer items-start gap-2.5 pt-1 text-xs text-brand-black/80">
                       <input
                         type="checkbox"
@@ -605,10 +795,16 @@ export function CartDrawer() {
                   <span>{punto ? `Recoger en ${punto.lugar}` : "Recoger"}</span>
                   <span className={envio === 0 ? "font-semibold text-green-800" : ""}>{envio === 0 ? "Gratis" : formatMXN(envio)}</span>
                 </div>
+                {appliedCoupon && descuento > 0 && (
+                  <div className="flex justify-between font-medium text-green-800">
+                    <span>Cupón {appliedCoupon.code}</span>
+                    <span>-{formatMXN(descuento)}</span>
+                  </div>
+                )}
               </div>
               <div className="mt-1 flex justify-between font-display text-2xl">
                 <span>Total</span>
-                <span>{formatMXN(total + envio)}</span>
+                <span>{formatMXN(totalFinal)}</span>
               </div>
 
               {!CHECKOUT_URL ? (

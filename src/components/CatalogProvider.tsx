@@ -33,21 +33,26 @@ function writeCache(list: Product[]) {
 // Lee los productos activos (la base de datos solo entrega los activos al público).
 async function fetchProducts(): Promise<Product[]> {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/products?select=id,name,description,price,category,images,stock&order=sort_order.asc,name.asc`,
+    `${SUPABASE_URL}/rest/v1/products?select=id,name,description,price,compare_at_price,category,images,stock&order=sort_order.asc,name.asc`,
     { headers: { apikey: SUPABASE_KEY }, cache: "no-store" }
   );
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const rows: unknown = await res.json();
   if (!Array.isArray(rows)) throw new Error("Respuesta inesperada");
-  return rows.map((r) => ({
-    id: String(r.id),
-    name: String(r.name),
-    description: String(r.description ?? ""),
-    price: Number(r.price),
-    category: r.category as Category,
-    images: Array.isArray(r.images) ? r.images.map(String) : [],
-    stock: Math.max(0, Math.floor(Number(r.stock) || 0)),
-  }));
+  return rows.map((r) => {
+    const price = Number(r.price);
+    const rawCompare = r.compare_at_price != null ? Number(r.compare_at_price) : null;
+    return {
+      id: String(r.id),
+      name: String(r.name),
+      description: String(r.description ?? ""),
+      price,
+      compareAtPrice: rawCompare && Number.isFinite(rawCompare) && rawCompare > price ? rawCompare : null,
+      category: r.category as Category,
+      images: Array.isArray(r.images) ? r.images.map(String) : [],
+      stock: Math.max(0, Math.floor(Number(r.stock) || 0)),
+    };
+  });
 }
 
 export function CatalogProvider({ children }: { children: React.ReactNode }) {

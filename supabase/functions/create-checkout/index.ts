@@ -276,9 +276,39 @@ Deno.serve(async (req) => {
   const subtotal = Math.round(lines.reduce((n, l) => n + l.qty * l.price, 0) * 100) / 100;
   // El envío no se guarda en "items" (el descuento de stock solo espera productos);
   // el total del pedido sí lo incluye, y coincide con lo que cobra Mercado Pago.
-  const envio = punto.cobra && subtotal < FREE_SHIPPING_FROM ? SHIPPING_FEE : 0;
-  const total = Math.round((subtotal + envio) * 100) / 100;
-  if (!(total > 0)) {
+  let envio = punto.cobra && subtotal < FREE_SHIPPING_FROM ? SHIPPING_FEE : 0;
+
+  // Cupón opcional: siempre validado en servidor vía RPC validar_cupon.
+  const rawCoupon = typeof body?.couponCode === "string" ? body.couponCode.trim().toUpperCase() : "";
+  let couponCode: string | null = null;
+  let discount = 0;
+  let merchandiseDiscount = 0;
+  if (rawCoupon) {
+    const cRes = await sb("rpc/validar_cupon", {
+      method: "POST",
+      body: JSON.stringify({ p_code: rawCoupon, p_subtotal: subtotal, p_envio: envio }),
+    });
+    const cRows = await safeJson(cRes);
+    const cRow = Array.isArray(cRows) ? cRows[0] : null;
+    if (!cRes.ok || !cRow) {
+      console.error("No se pudo validar el cupón", cRes.status, JSON.stringify(cRows));
+      return json({ error: "No pudimos validar tu cupón. Inténtalo de nuevo." }, 502, origin);
+    }
+    if (!cRow.valid) {
+      return json({ error: String(cRow.message || "Cupón inválido.") }, 400, origin);
+    }
+    couponCode = String(cRow.code);
+    discount = Math.round(Number(cRow.discount) * 100) / 100;
+    if (cRow.type === "free_shipping") {
+      envio = Math.max(0, Math.round((envio - discount) * 100) / 100);
+    } else {
+      merchandiseDiscount = discount;
+    }
+  }
+
+  const merchandiseTotal = Math.round((subtotal - merchandiseDiscount) * 100) / 100;
+  const total = Math.round((merchandiseTotal + envio) * 100) / 100;
+  if (!(merchandiseTotal >= 1) || !(total >= 1)) {
     return json({ error: "El total del pedido no es válido." }, 400, origin);
   }
 
@@ -286,7 +316,12 @@ Deno.serve(async (req) => {
   const orderRes = await sb("orders", {
     method: "POST",
     headers: { Prefer: "return=representation" },
-    body: JSON.stringify({ total, items: lines, customer }),
+    body: JSON.stringify({
+      total,
+      items: lines,
+      customer,
+      ...(couponCode ? { coupon_code: couponCode, discount } : {}),
+    }),
   });
   const orderRows = await safeJson(orderRes);
   const orderId: string | undefined = orderRows?.[0]?.id;
@@ -295,17 +330,31 @@ Deno.serve(async (req) => {
     return json({ error: "No se pudo crear el pedido" }, 502, origin);
   }
 
-  // 2) Crear la preferencia de pago en Mercado Pago (con vigencia de 48h)
+  // 2) Crear la preferencia de pago en Mercado Pago (con vigencia de 48h).
+  // Mercado Pago no permite unit_price negativos: si hay descuento sobre mercancía, consolidamos
+  // el monto neto en una línea exacta al centavo para que transaction_amount coincida con orders.total.
   const now = new Date();
   const expiresAt = new Date(now.getTime() + PREFERENCE_TTL_MS);
 
-  let prefRes: Response;
-  try {
-    prefRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${MP_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        items: [
+  const mpItems =
+    merchandiseDiscount > 0
+      ? [
+          {
+            id: "pedido",
+            title:
+              lines.length === 1 && lines[0].qty === 1
+                ? `${lines[0].name} (Cupón ${couponCode})`.slice(0, 250)
+                : `Pedido Prismal Mesh (Cupón ${couponCode})`,
+            description: lines.map((l) => `${l.qty}x ${l.name}`).join(", ").slice(0, 250),
+            quantity: 1,
+            unit_price: merchandiseTotal,
+            currency_id: "MXN",
+          },
+          ...(envio > 0
+            ? [{ id: "envio", title: "Envío al punto de recogida", quantity: 1, unit_price: envio, currency_id: "MXN" }]
+            : []),
+        ]
+      : [
           ...lines.map((l) => ({
             id: l.id,
             title: l.name,
@@ -316,7 +365,15 @@ Deno.serve(async (req) => {
           ...(envio > 0
             ? [{ id: "envio", title: "Envío al punto de recogida", quantity: 1, unit_price: envio, currency_id: "MXN" }]
             : []),
-        ],
+        ];
+
+  let prefRes: Response;
+  try {
+    prefRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${MP_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: mpItems,
         payer: { name: customer.name, email: customer.email, phone: { number: customer.phone } },
         back_urls: {
           success: `${SITE_URL}/gracias/`,

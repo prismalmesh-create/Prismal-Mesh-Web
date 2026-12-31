@@ -8,12 +8,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/config";
-import { CATEGORY_LABEL, formatMXN, type Category } from "@/lib/products";
+import { CATEGORY_LABEL, discountPercent, formatMXN, type Category } from "@/lib/products";
 import OrdersPanel from "./OrdersPanel";
 import { prepararFoto, revisarPortada, type Revision } from "./fotos";
 import SalesPanel from "./SalesPanel";
 import PriceCalc from "./PriceCalc";
 import AliadosPanel from "./AliadosPanel";
+import CouponsPanel from "./CouponsPanel";
 
 const BUCKET = "product-images";
 
@@ -22,6 +23,7 @@ export type Row = {
   name: string;
   description: string;
   price: number;
+  compare_at_price: number | null;
   category: string;
   images: string[];
   stock: number;
@@ -55,6 +57,7 @@ export const toRow = (r: Record<string, unknown>): Row => ({
   name: String(r.name),
   description: String(r.description ?? ""),
   price: Number(r.price),
+  compare_at_price: r.compare_at_price != null ? Number(r.compare_at_price) : null,
   category: String(r.category),
   images: Array.isArray(r.images) ? r.images.map(String) : [],
   stock: Number(r.stock),
@@ -81,7 +84,7 @@ export default function AdminApp() {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [showPw, setShowPw] = useState(false);
   const [msg, setMsg] = useState("");
-  const [tab, setTab] = useState<"pedidos" | "ventas" | "productos" | "aliados" | "precios">("pedidos");
+  const [tab, setTab] = useState<"pedidos" | "ventas" | "productos" | "cupones" | "aliados" | "precios">("pedidos");
   const [pendientes, setPendientes] = useState<number | null>(null);
 
   useEffect(() => {
@@ -182,7 +185,7 @@ export default function AdminApp() {
         </p>
       )}
       <div className="no-scrollbar -mx-4 mb-6 flex gap-1 overflow-x-auto px-4" role="tablist" aria-label="Secciones">
-        {(["pedidos", "ventas", "productos", "aliados", "precios"] as const).map((t) => (
+        {(["pedidos", "ventas", "productos", "cupones", "aliados", "precios"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -194,7 +197,7 @@ export default function AdminApp() {
             }}
             className={`h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors ${tab === t ? "bg-brand-black text-brand-ivory" : "bg-brand-black/5 text-brand-black/70"}`}
           >
-            {{ pedidos: "Pedidos", ventas: "Ventas", productos: "Productos", aliados: "Aliados", precios: "Precios" }[t]}
+            {{ pedidos: "Pedidos", ventas: "Ventas", productos: "Productos", cupones: "Cupones", aliados: "Aliados", precios: "Precios" }[t]}
             {t === "pedidos" && pendientes ? (
               <span className="ml-2 rounded-full bg-brand-gold px-2 py-0.5 text-xs text-brand-black">{pendientes}</span>
             ) : null}
@@ -208,6 +211,7 @@ export default function AdminApp() {
       {tab === "ventas" && <SalesPanel sb={sb} />}
       {tab === "precios" && <PriceCalc />}
       {tab === "aliados" && <AliadosPanel sb={sb} />}
+      {tab === "cupones" && <CouponsPanel sb={sb} />}
       {tab !== "productos" ? null : editing ? (
         <ProductForm
           sb={sb}
@@ -388,7 +392,11 @@ function ProductRow({
     }
     setBusy(true);
     onError("");
-    const { error } = await sb.from("products").update({ price: p, stock: s }).eq("id", row.id);
+    const clearCompare = row.compare_at_price !== null && p >= row.compare_at_price;
+    const { error } = await sb
+      .from("products")
+      .update({ price: p, stock: s, ...(clearCompare ? { compare_at_price: null } : {}) })
+      .eq("id", row.id);
     setBusy(false);
     if (error) {
       console.error(error);
@@ -425,6 +433,8 @@ function ProductRow({
     await onChanged();
   }
 
+  const pct = discountPercent(row.price, row.compare_at_price);
+
   return (
     <li className={`border border-brand-black/15 bg-white p-3 ${row.active ? "" : "opacity-70"}`}>
       <div className="flex gap-3">
@@ -439,6 +449,13 @@ function ProductRow({
           <p className="text-sm text-brand-gray">
             {row.supplier_id && <span className="mr-1 rounded bg-brand-gold/25 px-1.5 py-0.5 text-xs font-semibold">Aliado</span>}
             {CATEGORY_LABEL[row.category as Category] ?? row.category} · {formatMXN(row.price)}
+            {row.compare_at_price && row.compare_at_price > row.price && (
+              <>
+                {" "}
+                <span className="line-through opacity-60">{formatMXN(row.compare_at_price)}</span>
+                {pct > 0 && <span className="ml-1 rounded bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-800">-{pct}%</span>}
+              </>
+            )}
             {!row.active && " · Oculto"}
             {row.stock === 0 && " · Agotado"}
           </p>
@@ -497,6 +514,7 @@ export function ProductForm({
   const [description, setDescription] = useState(initial?.description ?? "");
   const [category, setCategory] = useState<string>(initial?.category ?? "tecnologia");
   const [price, setPrice] = useState(initial ? String(initial.price) : "");
+  const [compareAt, setCompareAt] = useState(initial?.compare_at_price ? String(initial.compare_at_price) : "");
   const [stock, setStock] = useState(initial ? String(initial.stock) : "1");
   const [active, setActive] = useState(initial?.active ?? true);
   const [images, setImages] = useState<string[]>(initial?.images ?? []);
@@ -571,15 +589,29 @@ export function ProductForm({
     setError("");
     const p = Number(price);
     const s = Number(stock);
+    const cRaw = compareAt.trim();
+    const cVal = cRaw ? Number(cRaw) : null;
     if (!name.trim()) return setError("Escribe el nombre del producto.");
     if (!price.trim() || !Number.isFinite(p) || p <= 0) return setError("El precio debe ser mayor a $0.");
+    if (cVal !== null && (!Number.isFinite(cVal) || cVal <= p || cVal > 999999)) {
+      return setError("El precio anterior (tachado) debe ser mayor al precio actual, o déjalo vacío.");
+    }
     if (!Number.isInteger(s) || s < 0) return setError("El stock debe ser un número entero desde 0.");
     if (supplierId && images.length === 0) return setError("Agrega al menos una foto del producto.");
     if (portada && revPortada === "revisando") return setError("Espera un momento: estamos revisando la foto de portada.");
     if (portada && typeof revPortada === "object" && !revPortada.ok)
       return setError("La foto de portada debe tener fondo blanco puro. Cámbiala o pon otra foto como principal.");
 
-    const payload = { name: name.trim(), description: description.trim(), category, price: p, stock: s, active, images };
+    const payload = {
+      name: name.trim(),
+      description: description.trim(),
+      category,
+      price: p,
+      compare_at_price: cVal,
+      stock: s,
+      active,
+      images,
+    };
     setBusy(true);
     if (initial) {
       const { error } = await sb.from("products").update(payload).eq("id", initial.id);
@@ -625,6 +657,8 @@ export function ProductForm({
     onSaved();
   }
 
+  const previewPct = discountPercent(Number(price), compareAt.trim() ? Number(compareAt) : null);
+
   return (
     <form onSubmit={save} className="space-y-4">
       <div className="flex items-center justify-between">
@@ -652,16 +686,35 @@ export function ProductForm({
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="block text-sm">
-          <span className="text-brand-gray">Precio (MXN)</span>
+          <span className="text-brand-gray">Precio actual (MXN)</span>
           <input required type="number" inputMode="decimal" min="0" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} className={field} />
         </label>
+        <label className="block text-sm">
+          <span className="text-brand-gray">Precio anterior / tachado (opcional)</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            placeholder="Ej. 299"
+            value={compareAt}
+            onChange={(e) => setCompareAt(e.target.value)}
+            className={field}
+          />
+        </label>
+        {previewPct > 0 && (
+          <p className="col-span-2 -mt-1 rounded bg-green-50 p-2 text-xs text-green-900">
+            Se mostrará <span className="line-through opacity-70">{formatMXN(Number(compareAt))}</span> →{" "}
+            <strong>{formatMXN(Number(price))}</strong> con etiqueta <strong>-{previewPct}% OFF</strong>.
+          </p>
+        )}
         {supplierId && comision !== undefined && Number(price) > 0 && (
           <p className="col-span-2 -mt-1 rounded bg-brand-gold/15 p-2 text-sm">
             El cliente paga <strong>{formatMXN(Number(price))}</strong>. Prismal Mesh se queda con {comision}% y{" "}
             <strong>tú recibes {formatMXN(Number(price) * (1 - comision / 100))}</strong> por pieza vendida.
           </p>
         )}
-        <label className="block text-sm">
+        <label className="col-span-2 block text-sm sm:col-span-1">
           <span className="text-brand-gray">Stock (piezas)</span>
           <input required type="number" inputMode="numeric" min="0" step="1" value={stock} onChange={(e) => setStock(e.target.value)} className={field} />
         </label>

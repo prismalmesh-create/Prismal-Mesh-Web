@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { normalizar, normalizeMxPhone, isValidMxPhone } from "../src/lib/text";
-import { FREE_SHIPPING_FROM, MAX_QTY, SHIPPING_FEE } from "../src/lib/products";
+import { FREE_SHIPPING_FROM, MAX_QTY, SHIPPING_FEE, discountPercent } from "../src/lib/products";
 import { PUNTOS, costoPunto } from "../src/lib/puntos";
 import { parseDescripcion } from "../src/lib/descripcion";
 import { sanitizeCart } from "../src/components/CartProvider";
@@ -122,4 +122,22 @@ test("sanitizeSavedCustomer validates fields and drops inactive pickup points", 
   assert.equal(droppedPunto?.punto, "");
   assert.equal(sanitizeSavedCustomer({}, ["san-nicolas"]), null);
   assert.equal(sanitizeSavedCustomer("bad", ["san-nicolas"]), null);
+});
+
+test("discountPercent computes real % OFF and ignores tiny or invalid comparisons", () => {
+  assert.equal(discountPercent(199, 299), 33);
+  assert.equal(discountPercent(100, 200), 50);
+  assert.equal(discountPercent(98, 100), 0); // < 5% no se muestra
+  assert.equal(discountPercent(200, 200), 0);
+  assert.equal(discountPercent(200, 150), 0);
+  assert.equal(discountPercent(200, null), 0);
+});
+
+test("0010_offers_and_coupons.sql defines validar_cupon and coupon tracking", () => {
+  const sqlPath = path.join(process.cwd(), "supabase/migrations/0010_offers_and_coupons.sql");
+  const sql = fs.readFileSync(sqlPath, "utf8");
+  assert.match(sql, /create table if not exists public\.coupons/i);
+  assert.match(sql, /create or replace function public\.validar_cupon/i);
+  assert.match(sql, /grant execute on function public\.validar_cupon\(text, numeric, numeric\) to anon, authenticated, service_role/i);
+  assert.match(sql, /p_order_id uuid,\s*p_payment_id text,\s*p_mp_status text,\s*p_new_status text/i);
 });

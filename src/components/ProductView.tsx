@@ -9,7 +9,7 @@ import Gallery from "@/components/Gallery";
 import ProductGrid from "@/components/ProductGrid";
 import { parseDescripcion } from "@/lib/descripcion";
 import { shareProduct } from "@/lib/native";
-import { CATEGORY_LABEL, FREE_SHIPPING_FROM, formatMXN, type Category } from "@/lib/products";
+import { CATEGORY_LABEL, FREE_SHIPPING_FROM, discountPercent, formatMXN, type Category } from "@/lib/products";
 import { IconBack, IconCart, IconPlus, IconShare, IconShield, IconStore } from "@/components/Icons";
 import { LUGARES_TEXTO, hayCostoRecogida } from "@/lib/puntos";
 
@@ -98,8 +98,20 @@ function Detail() {
           </button>
         </div>
         <h1 className="mt-4 font-display text-3xl leading-tight sm:text-4xl">{product.name}</h1>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-2">
           <p className="font-display text-4xl text-brand-goldLight">{formatMXN(product.price)}</p>
+          {product.compareAtPrice && product.compareAtPrice > product.price && (
+            <span className="text-lg text-brand-ivory/45 line-through">{formatMXN(product.compareAtPrice)}</span>
+          )}
+          {(() => {
+            const pct = discountPercent(product.price, product.compareAtPrice);
+            if (!pct || !product.compareAtPrice) return null;
+            return (
+              <span className="rounded-full bg-green-600/20 px-3 py-1 text-xs font-semibold text-green-300 ring-1 ring-green-500/40">
+                {pct}% OFF · Ahorras {formatMXN(product.compareAtPrice - product.price)}
+              </span>
+            );
+          })()}
           {soldOut ? (
             <span className="rounded-full bg-brand-ivory px-3 py-1 text-xs font-medium text-brand-black">Agotado</span>
           ) : product.stock <= 3 ? (

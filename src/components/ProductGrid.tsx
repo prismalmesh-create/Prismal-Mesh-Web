@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCart } from "./CartProvider";
 import { useCatalog } from "./CatalogProvider";
-import { CATEGORY_LABEL, formatMXN, type Category, type Product } from "@/lib/products";
+import { CATEGORY_LABEL, discountPercent, formatMXN, type Category, type Product } from "@/lib/products";
 import { resumen } from "@/lib/descripcion";
 import { normalizar } from "@/lib/text";
 import { IconPlus } from "./Icons";
@@ -121,6 +121,7 @@ export default function ProductGrid({
         const href = `/producto/?id=${encodeURIComponent(p.id)}`;
         const { text, promo } = resumen(p.description);
         const inCart = items.find((it) => it.product.id === p.id)?.qty ?? 0;
+        const pct = discountPercent(p.price, p.compareAtPrice);
         return (
           <li
             key={p.id}
@@ -143,6 +144,8 @@ export default function ProductGrid({
               </span>
               {soldOut ? (
                 <span className={`${badge} right-2 top-2 bg-brand-ivory text-brand-black sm:right-3 sm:top-3`}>Agotado</span>
+              ) : pct > 0 ? (
+                <span className={`${badge} right-2 top-2 bg-green-600 text-white sm:right-3 sm:top-3`}>-{pct}%</span>
               ) : promo ? (
                 <span className={`${badge} right-2 top-2 bg-brand-gold text-brand-black sm:right-3 sm:top-3`}>🔥 Lanzamiento</span>
               ) : null}
@@ -162,7 +165,14 @@ export default function ProductGrid({
               {text && <p className="mt-2 hidden line-clamp-2 text-sm leading-relaxed text-brand-ivory/70 sm:block">{text}</p>}
 
               <div className="mt-auto pt-3 sm:pt-4">
-                <span className="block font-display text-xl text-brand-goldLight sm:text-2xl">{formatMXN(p.price)}</span>
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-display text-xl text-brand-goldLight sm:text-2xl">{formatMXN(p.price)}</span>
+                  {p.compareAtPrice && p.compareAtPrice > p.price && (
+                    <span className="text-xs text-brand-ivory/45 line-through sm:text-sm">
+                      {formatMXN(p.compareAtPrice)}
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   disabled={soldOut}
