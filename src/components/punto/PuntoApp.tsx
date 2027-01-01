@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { formatMXN } from "@/lib/products";
 import { puntoPorId } from "@/lib/puntos";
-import { parsePickupCode, shortenRecipientName } from "@/lib/qr";
+import { parsePickupCode } from "@/lib/qr";
 import { Login, PasswordForm, btnDark, btnLine, field, getClient } from "@/components/admin/AdminApp";
 import QrScanner from "./QrScanner";
 
@@ -193,7 +193,7 @@ export default function PuntoApp() {
       setMsg(String(res.message || "PIN incorrecto."));
       return;
     }
-    setOkMsg(`✅ Pedido #${res.folio} entregado a ${shortenRecipientName(String(res.customer_name ?? "")) || "cliente"}. ¡Comisión registrada!`);
+    setOkMsg(`✅ Pedido #${res.folio} entregado a ${String(res.customer_name ?? "").trim() || "cliente"}. ¡Comisión registrada!`);
     setLookup(null);
     setCodeInput("");
     setPinInput("");
@@ -346,7 +346,7 @@ export default function PuntoApp() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="font-mono text-2xl font-bold">#{lookup.folio}</p>
-                <p className="text-base font-semibold">{shortenRecipientName(lookup.customer_name) || "Cliente"}</p>
+                <p className="text-base font-semibold">{lookup.customer_name?.trim() || "Cliente"}</p>
               </div>
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusLabel(lookup.delivery_status ?? "").cls}`}>
                 {statusLabel(lookup.delivery_status ?? "").text}
@@ -424,7 +424,7 @@ export default function PuntoApp() {
                 <li key={o.folio} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-black/10 bg-white p-3">
                   <div>
                     <p className="font-semibold">
-                      <span className="font-mono">#{o.folio}</span> · {shortenRecipientName(o.customer_name) || "Cliente"}
+                      <span className="font-mono">#{o.folio}</span> · {o.customer_name?.trim() || "Cliente"}
                     </p>
                     <p className="text-xs text-brand-gray">{fecha(o.created_at)}</p>
                   </div>
@@ -453,7 +453,7 @@ export default function PuntoApp() {
             {entregados.slice(0, 20).map((o) => (
               <li key={o.folio} className="flex items-center justify-between gap-2 p-3">
                 <span>
-                  <strong className="font-mono">#{o.folio}</strong> · {shortenRecipientName(o.customer_name) || "Cliente"}
+                  <strong className="font-mono">#{o.folio}</strong> · {o.customer_name?.trim() || "Cliente"}
                   <span className="block text-xs text-brand-gray">
                     Entregado {o.delivered_at ? fecha(o.delivered_at) : fecha(o.created_at)}
                   </span>
