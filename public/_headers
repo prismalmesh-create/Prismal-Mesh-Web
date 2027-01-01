@@ -11,4 +11,5 @@
   Cache-Control: public, max-age=3600
 
 /punto/*
+  ! Permissions-Policy
   Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()
