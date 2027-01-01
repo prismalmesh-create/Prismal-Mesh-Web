@@ -11,7 +11,7 @@ import { sanitizeSavedOrders } from "../src/lib/myOrders";
 import { sanitizeSavedCustomer } from "../src/lib/customerProfile";
 import { pushRecentId, sanitizeIdList, toggleId } from "../src/lib/savedLists";
 import { supportHref } from "../src/lib/site";
-import { buildCustomerQrPayload, buildLabelQrPayload, maskPhoneLast4, parsePickupCode } from "../src/lib/qr";
+import { buildCustomerQrPayload, buildLabelQrPayload, maskPhoneLast4, parsePickupCode, shortenRecipientName } from "../src/lib/qr";
 
 test("normalizeMxPhone accepts 10-digit, formatted, +52 and 521 numbers", () => {
   assert.equal(normalizeMxPhone("2221234567"), "2221234567");
@@ -166,6 +166,8 @@ test("QR pickup helpers separate bag label (no PIN) from customer pass (with PIN
   assert.deepEqual(parsePickupCode("PM:a7f3c2"), { folio: "A7F3C2", pin: "" });
   assert.deepEqual(parsePickupCode("#a7f3c2"), { folio: "A7F3C2", pin: "" });
   assert.equal(parsePickupCode("invalid"), null);
+  assert.equal(shortenRecipientName("María Fernanda López Ramírez"), "María F.");
+  assert.equal(shortenRecipientName("Ana"), "Ana");
   assert.equal(maskPhoneLast4("222-345-6789"), "***-6789");
   assert.equal(maskPhoneLast4("12"), "");
 });

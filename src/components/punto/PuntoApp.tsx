@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { formatMXN } from "@/lib/products";
 import { puntoPorId } from "@/lib/puntos";
-import { parsePickupCode } from "@/lib/qr";
+import { parsePickupCode, shortenRecipientName } from "@/lib/qr";
 import { Login, PasswordForm, btnDark, btnLine, field, getClient } from "@/components/admin/AdminApp";
 import QrScanner from "./QrScanner";
 
@@ -193,7 +193,7 @@ export default function PuntoApp() {
       setMsg(String(res.message || "PIN incorrecto."));
       return;
     }
-    setOkMsg(`✅ Pedido #${res.folio} entregado a ${res.customer_name}. ¡Comisión registrada!`);
+    setOkMsg(`✅ Pedido #${res.folio} entregado a ${shortenRecipientName(String(res.customer_name ?? "")) || "cliente"}. ¡Comisión registrada!`);
     setLookup(null);
     setCodeInput("");
     setPinInput("");
@@ -283,7 +283,7 @@ export default function PuntoApp() {
           <div>
             <h2 className="font-display text-xl">Entregar un paquete</h2>
             <p className="text-xs text-brand-gray">
-              Todos los pedidos ya vienen pagados en línea — <strong>no cobrar al cliente</strong>.
+              Escanea el QR del cliente o ingresa su folio y PIN de 4 dígitos.
             </p>
           </div>
           <button
@@ -346,10 +346,7 @@ export default function PuntoApp() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="font-mono text-2xl font-bold">#{lookup.folio}</p>
-                <p className="text-base font-semibold">{lookup.customer_name}</p>
-                <p className="text-xs text-brand-gray">
-                  Contenido: {lookup.pieces_count} {lookup.pieces_count === 1 ? "pieza" : "piezas"} · Pagado en línea (NO cobrar)
-                </p>
+                <p className="text-base font-semibold">{shortenRecipientName(lookup.customer_name) || "Cliente"}</p>
               </div>
               <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusLabel(lookup.delivery_status ?? "").cls}`}>
                 {statusLabel(lookup.delivery_status ?? "").text}
@@ -369,7 +366,7 @@ export default function PuntoApp() {
                 ) : (
                   <div className="mt-3">
                     <label className="block text-xs font-semibold text-brand-black/80">
-                      PIN secreto de 4 dígitos (se lo dicta el cliente de prismalmesh.com/pedidos/)
+                      PIN de 4 dígitos del cliente
                       <input
                         type="text"
                         inputMode="numeric"
@@ -427,11 +424,9 @@ export default function PuntoApp() {
                 <li key={o.folio} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-black/10 bg-white p-3">
                   <div>
                     <p className="font-semibold">
-                      <span className="font-mono">#{o.folio}</span> · {o.customer_name}
+                      <span className="font-mono">#{o.folio}</span> · {shortenRecipientName(o.customer_name) || "Cliente"}
                     </p>
-                    <p className="text-xs text-brand-gray">
-                      {o.pieces_count} {o.pieces_count === 1 ? "pieza" : "piezas"} · {fecha(o.created_at)}
-                    </p>
+                    <p className="text-xs text-brand-gray">{fecha(o.created_at)}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${st.cls}`}>{st.text}</span>
@@ -458,7 +453,7 @@ export default function PuntoApp() {
             {entregados.slice(0, 20).map((o) => (
               <li key={o.folio} className="flex items-center justify-between gap-2 p-3">
                 <span>
-                  <strong className="font-mono">#{o.folio}</strong> · {o.customer_name}
+                  <strong className="font-mono">#{o.folio}</strong> · {shortenRecipientName(o.customer_name) || "Cliente"}
                   <span className="block text-xs text-brand-gray">
                     Entregado {o.delivered_at ? fecha(o.delivered_at) : fecha(o.created_at)}
                   </span>
