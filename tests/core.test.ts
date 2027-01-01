@@ -11,6 +11,7 @@ import { sanitizeSavedOrders } from "../src/lib/myOrders";
 import { sanitizeSavedCustomer } from "../src/lib/customerProfile";
 import { pushRecentId, sanitizeIdList, toggleId } from "../src/lib/savedLists";
 import { supportHref } from "../src/lib/site";
+import { buildCustomerQrPayload, buildLabelQrPayload, maskPhoneLast4, parsePickupCode } from "../src/lib/qr";
 
 test("normalizeMxPhone accepts 10-digit, formatted, +52 and 521 numbers", () => {
   assert.equal(normalizeMxPhone("2221234567"), "2221234567");
@@ -156,4 +157,24 @@ test("supportHref builds valid mailto or WhatsApp link", () => {
   const res = supportHref("Hola pedido #A1B2C3", "Pedido #A1B2C3");
   assert.ok(res.href.startsWith("mailto:") || res.href.startsWith("https://wa.me/52"));
   assert.match(res.href, /A1B2C3/);
+});
+
+test("QR pickup helpers separate bag label (no PIN) from customer pass (with PIN)", () => {
+  assert.equal(buildLabelQrPayload("#a7f3c2"), "PM:A7F3C2");
+  assert.equal(buildCustomerQrPayload("#a7f3c2", "4829"), "PM:A7F3C2:4829");
+  assert.deepEqual(parsePickupCode("PM:a7f3c2:4829"), { folio: "A7F3C2", pin: "4829" });
+  assert.deepEqual(parsePickupCode("PM:a7f3c2"), { folio: "A7F3C2", pin: "" });
+  assert.deepEqual(parsePickupCode("#a7f3c2"), { folio: "A7F3C2", pin: "" });
+  assert.equal(parsePickupCode("invalid"), null);
+  assert.equal(maskPhoneLast4("222-345-6789"), "***-6789");
+  assert.equal(maskPhoneLast4("12"), "");
+});
+
+test("0011_pickup_points_and_labels.sql requires 4-digit PIN and adds en_punto", () => {
+  const sqlPath = path.join(process.cwd(), "supabase/migrations/0011_pickup_points_and_labels.sql");
+  const sql = fs.readFileSync(sqlPath, "utf8");
+  assert.match(sql, /en_punto/);
+  assert.match(sql, /add column if not exists delivery_pin text/i);
+  assert.match(sql, /create or replace function public\.entregar_en_punto\(p_code text, p_pin text default ''\)/i);
+  assert.match(sql, /if v_pin <> v_o\.delivery_pin then/i);
 });

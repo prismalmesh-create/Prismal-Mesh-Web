@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /proveedor/
+Disallow: /punto/
 Disallow: /gracias/
 Disallow: /pendiente/
 Disallow: /cancelado/

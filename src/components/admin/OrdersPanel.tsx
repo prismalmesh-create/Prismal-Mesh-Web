@@ -8,8 +8,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FREE_SHIPPING_FROM, SHIPPING_FEE, formatMXN } from "@/lib/products";
 import { puntoPorId, type Punto } from "@/lib/puntos";
+import { printOrderLabels } from "./printLabels";
 
-export type Delivery = "pendiente" | "preparando" | "en_camino" | "entregado" | "no_entregado" | "cancelado";
+export type Delivery = "pendiente" | "preparando" | "en_camino" | "en_punto" | "entregado" | "no_entregado" | "cancelado";
 
 type Item = { id: string; name: string; qty: number; price: number };
 type Customer = {
@@ -37,6 +38,7 @@ export type Order = {
   delivery_status: Delivery;
   delivery_notes: string | null;
   delivered_at: string | null;
+  delivery_pin?: string | null;
 };
 
 const PAGO: Record<string, { label: string; cls: string }> = {
@@ -50,7 +52,8 @@ const PAGO: Record<string, { label: string; cls: string }> = {
 export const ENTREGA: Record<Delivery, { label: string; cls: string }> = {
   pendiente: { label: "Por preparar", cls: "bg-amber-100 text-amber-900" },
   preparando: { label: "Preparando", cls: "bg-sky-100 text-sky-900" },
-  en_camino: { label: "En camino", cls: "bg-indigo-100 text-indigo-900" },
+  en_camino: { label: "En camino al punto", cls: "bg-indigo-100 text-indigo-900" },
+  en_punto: { label: "Listo en el punto", cls: "bg-emerald-100 text-emerald-900" },
   entregado: { label: "Entregado", cls: "bg-green-100 text-green-900" },
   no_entregado: { label: "No se entregó", cls: "bg-red-100 text-red-900" },
   cancelado: { label: "Cancelado", cls: "bg-brand-black/10 text-brand-gray" },
@@ -59,12 +62,13 @@ export const ENTREGA: Record<Delivery, { label: string; cls: string }> = {
 // Siguiente paso normal de cada estado (botón principal).
 const NEXT: Partial<Record<Delivery, { to: Delivery; label: string }>> = {
   pendiente: { to: "preparando", label: "Empezar a preparar" },
-  preparando: { to: "en_camino", label: "Salió a entregar" },
-  en_camino: { to: "entregado", label: "Marcar entregado" },
-  no_entregado: { to: "en_camino", label: "Reintentar entrega" },
+  preparando: { to: "en_camino", label: "Salió al punto" },
+  en_camino: { to: "en_punto", label: "Ya está en el punto" },
+  en_punto: { to: "entregado", label: "Marcar entregado" },
+  no_entregado: { to: "en_punto", label: "Listo en el punto" },
 };
 
-const ACTIVOS: Delivery[] = ["pendiente", "preparando", "en_camino"];
+const ACTIVOS: Delivery[] = ["pendiente", "preparando", "en_camino", "en_punto"];
 
 type Filtro = "por_entregar" | "entregados" | "problemas" | "sin_pagar" | "todos";
 const FILTROS: { id: Filtro; label: string }[] = [
@@ -95,16 +99,16 @@ export const folio = (id: string) => id.slice(0, 6).toUpperCase();
 const puntoDe = (o: Order): Punto | undefined =>
   puntoPorId(o.customer.punto ?? (o.customer.delivery === "recoger" ? "san-nicolas" : ""));
 const esRecoger = (o: Order) => !!puntoDe(o);
-// Pedidos que el repartidor debe llevar a un negocio asociado (todo menos San Nicolás).
+// Pedidos que se llevan a un negocio asociado (todo menos San Nicolás).
 const vaAPunto = (o: Order) => {
   const p = puntoDe(o);
   return !!p && p.id !== "san-nicolas";
 };
 const nombrePunto = (p: Punto) => (p.negocio ? `${p.negocio} (${p.lugar})` : p.lugar);
-// En pedidos para recoger, "en_camino" significa "listo para recoger".
 const etiqueta = (o: Order, d: Delivery) => {
   if (!esRecoger(o)) return ENTREGA[d].label;
-  if (d === "en_camino") return vaAPunto(o) ? "Ya está en el punto" : "Listo para recoger";
+  if (d === "en_punto") return vaAPunto(o) ? `Listo en ${puntoDe(o)?.negocio || "el punto"}` : "Listo para recoger";
+  if (d === "en_camino") return vaAPunto(o) ? "En camino al punto" : "Listo para recoger";
   if (d === "preparando" && vaAPunto(o)) return "Preparando / por llevar";
   return ENTREGA[d].label;
 };
@@ -158,8 +162,10 @@ const textoCliente = (o: Order, d: Delivery) => {
       ? `en ${nombrePunto(pt)}, ${pt.direccion}`
       : `en nuestro mostrador de ${pt.lugar}. Te comparto la ubicación:`;
     const horario = pt.horario.length ? ` Horario: ${pt.horario.map((h) => `${h.dias} ${h.horas}`).join("; ")}.` : "";
-    if (d === "en_camino" || d === "no_entregado")
-      return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya está listo para recoger ${donde}${pt.direccion ? "." : ""}${horario} Menciona tu número de pedido al recoger.`;
+    if (d === "en_punto" || (!vaAPunto(o) && d === "en_camino") || d === "no_entregado")
+      return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya está listo para recoger ${donde}${pt.direccion ? "." : ""}${horario} Muestra tu código QR (o folio + PIN de 4 dígitos) en prismalmesh.com/pedidos/ al recoger.`;
+    if (d === "en_camino")
+      return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya va en camino a ${nombrePunto(pt)}. Te avisamos en cuanto llegue al mostrador.`;
     if (d === "entregado") return `Hola ${nombre}, gracias por recoger tu pedido #${folio(o.id)} de Prismal Mesh. ¡Que lo disfrutes!`;
     return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Recibimos tu pedido #${folio(o.id)} para recoger en ${pt.lugar}. Te avisamos por aquí cuando esté listo.`;
   }
@@ -218,6 +224,7 @@ const toOrder = (r: Record<string, unknown>): Order => ({
   delivery_status: (r.delivery_status as Delivery) ?? "pendiente",
   delivery_notes: (r.delivery_notes as string) ?? null,
   delivered_at: (r.delivered_at as string) ?? null,
+  delivery_pin: typeof r.delivery_pin === "string" ? r.delivery_pin : null,
 });
 
 const btn = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors disabled:opacity-50";
@@ -244,7 +251,7 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
     const baseCols = "id,created_at,status,total,items,customer,mp_payment_id,delivery_status,delivery_notes,delivered_at";
     const first = await sb
       .from("orders")
-      .select(`${baseCols},review_reason`)
+      .select(`${baseCols},review_reason,delivery_pin`)
       .order("created_at", { ascending: false })
       .limit(300);
     let data: unknown[] | null = first.data as unknown[] | null;
@@ -271,9 +278,9 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
   }, [load]);
 
   const porEntregar = useMemo(() => (orders ?? []).filter((o) => enFiltro(o, "por_entregar")), [orders]);
-  // Lista para el repartidor: pedidos de los negocios asociados que todavía no llegan a su punto.
+  // Lista para llevar a puntos asociados (pedidos que aún no llegan al punto).
   const ruta = useMemo(
-    () => porEntregar.filter((o) => (vaAPunto(o) || !esRecoger(o)) && o.delivery_status !== "en_camino"),
+    () => porEntregar.filter((o) => (vaAPunto(o) || !esRecoger(o)) && (o.delivery_status === "pendiente" || o.delivery_status === "preparando")),
     [porEntregar]
   );
   useEffect(() => onCount?.(porEntregar.length), [porEntregar.length, onCount]);
@@ -285,6 +292,12 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
     setAviso(t);
     setTimeout(() => setAviso(""), 2500);
   };
+
+  async function imprimir(target: Order[]) {
+    if (target.length === 0) return;
+    const ok = await printOrderLabels(target);
+    if (!ok) flash("Permite ventanas emergentes para imprimir etiquetas.");
+  }
 
   async function setDelivery(o: Order, to: Delivery, notes?: string) {
     const patch: Record<string, unknown> = {
@@ -320,10 +333,15 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
           <button type="button" className={btnLine} onClick={() => void load()}>
             ↻ Actualizar
           </button>
+          {porEntregar.length > 0 && (
+            <button type="button" className={btnDark} onClick={() => void imprimir(porEntregar)}>
+              🏷️ Imprimir etiquetas ({porEntregar.length})
+            </button>
+          )}
           {ruta.length > 0 && (
             <>
               <a className={btnWa} href={wa(null, textoRuta(ruta))} target="_blank" rel="noreferrer">
-                Lista para el repartidor (WhatsApp)
+                Lista de ruta (WhatsApp)
               </a>
               <button
                 type="button"
@@ -338,8 +356,8 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
       </div>
 
       {/* Resumen rápido */}
-      <div className="mb-4 grid grid-cols-3 gap-2 text-center">
-        {(["pendiente", "preparando", "en_camino"] as Delivery[]).map((d) => (
+      <div className="mb-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+        {(["pendiente", "preparando", "en_camino", "en_punto"] as Delivery[]).map((d) => (
           <div key={d} className="rounded-xl border border-brand-black/10 bg-white p-3">
             <p className="font-display text-3xl">{porEntregar.filter((o) => o.delivery_status === d).length}</p>
             <p className="text-xs text-brand-gray">{ENTREGA[d].label}</p>
@@ -389,6 +407,7 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
               onDelivery={(to, notes) => setDelivery(o, to, notes)}
               onNotes={(n) => saveNotes(o, n)}
               onCopy={async () => flash((await copiar(textoRepartidor(o))) ? "Pedido copiado" : "No se pudo copiar")}
+              onPrint={() => void imprimir([o])}
             />
           ))}
         </ul>
@@ -407,11 +426,13 @@ function OrderCard({
   onDelivery,
   onNotes,
   onCopy,
+  onPrint,
 }: {
   o: Order;
   onDelivery: (to: Delivery, notes?: string) => void;
   onNotes: (n: string) => void;
   onCopy: () => void;
+  onPrint: () => void;
 }) {
   const [open, setOpen] = useState(ACTIVOS.includes(o.delivery_status) && o.status === "paid");
   const [notes, setNotes] = useState(o.delivery_notes ?? "");
@@ -431,17 +452,21 @@ function OrderCard({
   const nextBase = o.status === "paid" ? NEXT[o.delivery_status] : undefined;
   const next =
     nextBase && recoger
-      ? {
-          ...nextBase,
-          label:
-            nextBase.to === "en_camino"
-              ? vaAPunto(o)
-                ? "Ya está en el punto"
-                : "Listo para recoger"
-              : nextBase.to === "entregado"
-                ? "Ya lo recogió"
-                : nextBase.label,
-        }
+      ? !vaAPunto(o) && o.delivery_status === "preparando"
+        ? { to: "en_punto" as Delivery, label: "Listo para recoger" }
+        : !vaAPunto(o) && o.delivery_status === "en_camino"
+          ? { to: "entregado" as Delivery, label: "Ya lo recogió" }
+          : {
+              ...nextBase,
+              label:
+                nextBase.to === "en_punto"
+                  ? vaAPunto(o)
+                    ? `Ya está en ${puntoDe(o)?.negocio || "el punto"}`
+                    : "Listo para recoger"
+                  : nextBase.to === "entregado"
+                    ? "Ya lo recogió"
+                    : nextBase.label,
+            }
       : nextBase;
   const env = envio(o);
 
@@ -573,13 +598,23 @@ function OrderCard({
 
           {o.status === "paid" && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">Entrega</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">Entrega</h3>
+                {o.delivery_pin && (
+                  <span className="rounded-full bg-brand-black/5 px-3 py-0.5 font-mono text-xs font-semibold text-brand-black">
+                    PIN cliente: {o.delivery_pin}
+                  </span>
+                )}
+              </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {next && (
                   <button type="button" className={btnDark} onClick={() => onDelivery(next.to)}>
                     {next.label} →
                   </button>
                 )}
+                <button type="button" className={btnLine} onClick={onPrint}>
+                  🏷️ Imprimir etiqueta
+                </button>
                 {o.delivery_status !== "no_entregado" && o.delivery_status !== "entregado" && (
                   <button type="button" className={btnLine} onClick={() => onDelivery("no_entregado")}>
                     No se pudo entregar

@@ -57,7 +57,7 @@ async function fetchProducts(): Promise<Product[]> {
 
 export function CatalogProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
-  const skip = pathname.startsWith("/admin") || pathname.startsWith("/proveedor");
+  const skip = pathname.startsWith("/admin") || pathname.startsWith("/proveedor") || pathname.startsWith("/punto");
   const [products, setProducts] = useState<Product[]>([]);
   const [status, setStatus] = useState<Status>(skip ? "ready" : "loading");
   const [attempt, setAttempt] = useState(0);

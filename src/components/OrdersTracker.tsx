@@ -6,6 +6,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/config";
 import { loadSavedOrders, removeOrderRef, saveOrderRef, type SavedOrderRef } from "@/lib/myOrders";
 import { formatMXN } from "@/lib/products";
 import { puntoPorId } from "@/lib/puntos";
+import { buildCustomerQrPayload, generateQrDataUrl } from "@/lib/qr";
 import { supportHref } from "@/lib/site";
 import { isValidMxPhone, normalizeMxPhone } from "@/lib/text";
 import { IconCheck, IconMessage, IconPackage, IconSearch, IconStore, IconTrash } from "./Icons";
@@ -16,11 +17,12 @@ type TrackedOrder = {
   created_at: string;
   updated_at: string | null;
   status: string; // pending | paid | failed | refunded | review
-  delivery_status: string; // pendiente | preparando | en_camino | entregado | no_entregado | cancelado
+  delivery_status: string; // pendiente | preparando | en_camino | en_punto | entregado | no_entregado | cancelado
   delivered_at: string | null;
   total: number;
   punto: string | null;
   items: TrackedItem[];
+  delivery_pin: string | null;
 };
 
 type CardEntry = {
@@ -57,6 +59,7 @@ async function fetchOrder(folioOrId: string, phone: string): Promise<TrackedOrde
     delivered_at: r.delivered_at ? String(r.delivered_at) : null,
     total: Number(r.total),
     punto: r.punto ? String(r.punto) : null,
+    delivery_pin: typeof r.delivery_pin === "string" && /^\d{4}$/.test(r.delivery_pin) ? r.delivery_pin : null,
     items: Array.isArray(r.items)
       ? (r.items as Record<string, unknown>[]).map((it) => ({
           name: String(it.name ?? ""),
@@ -94,14 +97,31 @@ function pagoBadge(status: string): { label: string; cls: string } {
   }
 }
 
-function deliveryStepIndex(order: TrackedOrder): number {
+function deliveryStepIndex(order: TrackedOrder, esPuntoExterno: boolean): number {
   if (order.status !== "paid") return 0;
+  if (esPuntoExterno) {
+    switch (order.delivery_status) {
+      case "pendiente":
+        return 1;
+      case "preparando":
+        return 2;
+      case "en_camino":
+        return 3;
+      case "en_punto":
+        return 4;
+      case "entregado":
+        return 5;
+      default:
+        return 1;
+    }
+  }
   switch (order.delivery_status) {
     case "pendiente":
       return 1;
     case "preparando":
       return 2;
     case "en_camino":
+    case "en_punto":
       return 3;
     case "entregado":
       return 4;
@@ -110,12 +130,66 @@ function deliveryStepIndex(order: TrackedOrder): number {
   }
 }
 
+function PickupPass({ folio, pin, ready }: { folio: string; pin: string; ready: boolean }) {
+  const [qrUrl, setQrUrl] = useState("");
+  useEffect(() => {
+    let alive = true;
+    generateQrDataUrl(buildCustomerQrPayload(folio, pin), 180)
+      .then((u) => {
+        if (alive) setQrUrl(u);
+      })
+      .catch(() => {
+        /* fallback solo texto PIN + Folio */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [folio, pin]);
+
+  return (
+    <div
+      className={`mt-4 rounded-xl border p-4 ${
+        ready ? "border-brand-gold bg-brand-gold/10" : "border-white/15 bg-black/30"
+      }`}
+    >
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1.5">
+          {qrUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qrUrl} alt={`Código QR de entrega pedido #${folio}`} className="h-full w-full object-contain" />
+          ) : (
+            <span className="text-xs font-semibold text-brand-black">QR #{folio}</span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-goldLight">
+            {ready ? "¡Tu paquete está listo! · Pase de recolección" : "Pase de recolección (guárdalo para recoger)"}
+          </p>
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <div>
+              <span className="block text-[0.6875rem] uppercase tracking-wider text-brand-ivory/60">Folio</span>
+              <span className="font-mono text-2xl font-bold text-brand-ivory">#{folio}</span>
+            </div>
+            <div>
+              <span className="block text-[0.6875rem] uppercase tracking-wider text-brand-ivory/60">PIN secreto</span>
+              <span className="font-mono text-2xl font-bold tracking-[0.18em] text-brand-goldLight">{pin}</span>
+            </div>
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-brand-ivory/75">
+            Muestra este código QR (o dicta tu folio y PIN de 4 dígitos) en el mostrador al recibir tu paquete. No lo compartas antes de recoger.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function OrderTrackingCard({ entry, onRemove }: { entry: CardEntry; onRemove: () => void }) {
   const { ref, loading, order, notFound, error } = entry;
   const punto = puntoPorId(order?.punto ?? ref.punto ?? "");
   const esPuntoExterno = Boolean(punto && punto.id !== "san-nicolas");
   const pago = pagoBadge(order?.status ?? "pending");
-  const stepIdx = order ? deliveryStepIndex(order) : 0;
+  const stepIdx = order ? deliveryStepIndex(order, esPuntoExterno) : 0;
   const hasIssue =
     order &&
     (order.status === "failed" ||
@@ -124,12 +198,24 @@ function OrderTrackingCard({ entry, onRemove }: { entry: CardEntry; onRemove: ()
       order.delivery_status === "no_entregado" ||
       order.delivery_status === "cancelado");
 
-  const steps = [
-    { key: "pago", label: "Pago confirmado" },
-    { key: "prep", label: "Preparando" },
-    { key: "listo", label: esPuntoExterno ? "En punto de recogida" : "Listo para recoger" },
-    { key: "entregado", label: "Entregado" },
-  ];
+  const steps = esPuntoExterno
+    ? [
+        { key: "pago", label: "Pago confirmado" },
+        { key: "prep", label: "Preparando" },
+        { key: "camino", label: "En camino al punto" },
+        { key: "punto", label: punto?.negocio ? `Listo en ${punto.negocio}` : "Listo en el punto" },
+        { key: "entregado", label: "Entregado" },
+      ]
+    : [
+        { key: "pago", label: "Pago confirmado" },
+        { key: "prep", label: "Preparando" },
+        { key: "listo", label: "Listo para recoger" },
+        { key: "entregado", label: "Entregado" },
+      ];
+
+  const isReady =
+    Boolean(order && order.status === "paid") &&
+    (order?.delivery_status === "en_punto" || (!esPuntoExterno && order?.delivery_status === "en_camino"));
 
   const itemsSubtotal = order ? order.items.reduce((n, i) => n + i.qty * i.price, 0) : 0;
   const envio = order ? Math.max(0, Math.round((order.total - itemsSubtotal) * 100) / 100) : 0;
@@ -180,7 +266,10 @@ function OrderTrackingCard({ entry, onRemove }: { entry: CardEntry; onRemove: ()
         <>
           {/* Barra de progreso visual del envío / recogida */}
           {!hasIssue ? (
-            <ol className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Estado del pedido">
+            <ol
+              className={`mt-5 grid grid-cols-2 gap-2 ${esPuntoExterno ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}
+              aria-label="Estado del pedido"
+            >
               {steps.map((s, idx) => {
                 const num = idx + 1;
                 const done = stepIdx >= num;
@@ -227,6 +316,11 @@ function OrderTrackingCard({ entry, onRemove }: { entry: CardEntry; onRemove: ()
           )}
           {order.delivered_at && order.delivery_status === "entregado" && (
             <p className="mt-3 text-xs text-green-300">Entregado el {formatDate(order.delivered_at)}.</p>
+          )}
+
+          {/* Pase de recolección con QR + PIN secreto de 4 dígitos */}
+          {order.status === "paid" && order.delivery_pin && !hasIssue && (
+            <PickupPass folio={order.folio} pin={order.delivery_pin} ready={isReady} />
           )}
 
           {/* Punto de recogida */}

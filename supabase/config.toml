@@ -12,6 +12,9 @@ verify_jwt = false
 [functions.mp-webhook]
 verify_jwt = false
 
-# Solo administradores autenticados (la función además valida contra public.admins).
+# Solo administradores autenticados (las funciones además validan contra public.admins).
 [functions.crear-aliado]
+verify_jwt = true
+
+[functions.crear-encargado]
 verify_jwt = true

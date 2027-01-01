@@ -21,7 +21,7 @@ const TURNSTILE_SECRET = Deno.env.get("TURNSTILE_SECRET_KEY") ?? "";
 // SHIPPING_FEE si la compra es menor a FREE_SHIPPING_FROM.
 const PUNTOS: { id: string; activo: boolean; cobra: boolean }[] = [
   { id: "san-nicolas", activo: true, cobra: false },
-  { id: "tepeaca", activo: false, cobra: true },
+  { id: "tepeaca", activo: true, cobra: true },
   { id: "tecamachalco", activo: false, cobra: true },
 ];
 const SHIPPING_FEE = 30;

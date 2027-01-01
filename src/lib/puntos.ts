@@ -36,12 +36,14 @@ export const PUNTOS: Punto[] = [
   {
     id: "tepeaca",
     lugar: "Tepeaca",
-    negocio: "", // pendiente: nombre del negocio asociado
-    direccion: "", // pendiente
-    horario: [], // pendiente
+    negocio: "Galacticat",
+    direccion: "Calle 2 Oriente 115, Col. Centro, Tepeaca, C.P. 75200",
+    horario: [
+      { dias: "Todos los días", horas: "12:00 a 6:00 pm" },
+    ],
     tiempo: "Listo en 2 a 3 días hábiles",
     cobra: true,
-    activo: false,
+    activo: true,
   },
   {
     id: "tecamachalco",

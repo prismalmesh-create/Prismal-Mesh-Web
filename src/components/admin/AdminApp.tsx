@@ -15,6 +15,7 @@ import SalesPanel from "./SalesPanel";
 import PriceCalc from "./PriceCalc";
 import AliadosPanel from "./AliadosPanel";
 import CouponsPanel from "./CouponsPanel";
+import PuntosPanel from "./PuntosPanel";
 
 const BUCKET = "product-images";
 
@@ -84,7 +85,7 @@ export default function AdminApp() {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [showPw, setShowPw] = useState(false);
   const [msg, setMsg] = useState("");
-  const [tab, setTab] = useState<"pedidos" | "ventas" | "productos" | "cupones" | "aliados" | "precios">("pedidos");
+  const [tab, setTab] = useState<"pedidos" | "ventas" | "productos" | "cupones" | "puntos" | "aliados" | "precios">("pedidos");
   const [pendientes, setPendientes] = useState<number | null>(null);
 
   useEffect(() => {
@@ -185,7 +186,7 @@ export default function AdminApp() {
         </p>
       )}
       <div className="no-scrollbar -mx-4 mb-6 flex gap-1 overflow-x-auto px-4" role="tablist" aria-label="Secciones">
-        {(["pedidos", "ventas", "productos", "cupones", "aliados", "precios"] as const).map((t) => (
+        {(["pedidos", "ventas", "productos", "cupones", "puntos", "aliados", "precios"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -197,7 +198,7 @@ export default function AdminApp() {
             }}
             className={`h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors ${tab === t ? "bg-brand-black text-brand-ivory" : "bg-brand-black/5 text-brand-black/70"}`}
           >
-            {{ pedidos: "Pedidos", ventas: "Ventas", productos: "Productos", cupones: "Cupones", aliados: "Aliados", precios: "Precios" }[t]}
+            {{ pedidos: "Pedidos", ventas: "Ventas", productos: "Productos", cupones: "Cupones", puntos: "Puntos", aliados: "Aliados", precios: "Precios" }[t]}
             {t === "pedidos" && pendientes ? (
               <span className="ml-2 rounded-full bg-brand-gold px-2 py-0.5 text-xs text-brand-black">{pendientes}</span>
             ) : null}
@@ -212,6 +213,7 @@ export default function AdminApp() {
       {tab === "precios" && <PriceCalc />}
       {tab === "aliados" && <AliadosPanel sb={sb} />}
       {tab === "cupones" && <CouponsPanel sb={sb} />}
+      {tab === "puntos" && <PuntosPanel sb={sb} />}
       {tab !== "productos" ? null : editing ? (
         <ProductForm
           sb={sb}
