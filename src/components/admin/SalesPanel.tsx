@@ -12,6 +12,7 @@ type Row = {
   created_at: string;
   status: string;
   total: number;
+  discount?: number | null;
   items: { id: string; name: string; qty: number; price: number }[];
   customer: { city?: string; delivery?: string; punto?: string };
   delivery_status: string;
@@ -69,7 +70,7 @@ export default function SalesPanel({ sb }: { sb: SupabaseClient }) {
   const load = useCallback(async () => {
     const { data, error } = await sb
       .from("orders")
-      .select("created_at,status,total,items,customer,delivery_status")
+      .select("created_at,status,total,discount,items,customer,delivery_status")
       .order("created_at", { ascending: false })
       .limit(5000);
     if (error) {
@@ -91,11 +92,12 @@ export default function SalesPanel({ sb }: { sb: SupabaseClient }) {
     const pagados = enPeriodo.filter((r) => r.status === "paid");
     const abandonados = enPeriodo.filter((r) => r.status === "pending" || r.status === "failed");
     const ingresos = pagados.reduce((n, r) => n + Number(r.total), 0);
+    const descuentos = pagados.reduce((n, r) => n + Number(r.discount ?? 0), 0);
     const productos = pagados.reduce((n, r) => n + r.items.reduce((k, i) => k + i.qty * Number(i.price), 0), 0);
-    const envioCobrado = Math.max(0, Math.round((ingresos - productos) * 100) / 100);
+    const envioCobrado = Math.max(0, Math.round((ingresos + descuentos - productos) * 100) / 100);
     const lugar = (r: Row) =>
       puntoPorId(r.customer?.punto ?? (r.customer?.delivery === "recoger" ? "san-nicolas" : ""))?.lugar ??
-      (r.customer?.city ? `Domicilio ${r.customer.city}` : "Sin dato");
+      (r.customer?.city || "Sin dato");
     const bajoMinimo = pagados.filter((r) => r.items.reduce((k, i) => k + i.qty * Number(i.price), 0) < FREE_SHIPPING_FROM).length;
     const unidades = pagados.reduce((n, r) => n + r.items.reduce((k, i) => k + i.qty, 0), 0);
 
@@ -139,6 +141,7 @@ export default function SalesPanel({ sb }: { sb: SupabaseClient }) {
       pagados: pagados.length,
       abandonados: abandonados.length,
       ingresos,
+      descuentos,
       ticket: pagados.length ? ingresos / pagados.length : 0,
       unidadesPorPedido: pagados.length ? unidades / pagados.length : 0,
       envioCobrado,
@@ -222,6 +225,11 @@ export default function SalesPanel({ sb }: { sb: SupabaseClient }) {
               <li>
                 Cobrado por recoger en puntos asociados: <strong>{formatMXN(m.envioCobrado)}</strong>
               </li>
+              {m.descuentos > 0 && (
+                <li>
+                  Descuentos por cupones: <strong>− {formatMXN(m.descuentos)}</strong>
+                </li>
+              )}
               <li>
                 Entregados: <strong>{m.entregados}</strong> · No se entregaron: <strong>{m.fallidos}</strong>
               </li>

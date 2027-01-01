@@ -73,8 +73,9 @@ export default function Privacidad() {
           <strong>Mercado Pago</strong>, para procesar tu pago (con tu nombre, correo, teléfono e importe).
         </li>
         <li>
-          <strong>Los negocios asociados que funcionan como punto de recogida y la persona que les lleva los
-          paquetes</strong>, únicamente con tu nombre, teléfono, número de pedido y productos, para entregártelo.
+          <strong>Los negocios asociados que funcionan como punto de recogida</strong>, únicamente con tu nombre y folio
+          de pedido (sin tu teléfono, sin precios y sin detalle de productos), y para entregártelo validan el código QR
+          o PIN de 4 dígitos que solo tú conoces.
         </li>
         <li>
           <strong>Proveedores de tecnología</strong> que alojan la tienda y su base de datos (Cloudflare y Supabase).
@@ -115,11 +116,13 @@ export default function Privacidad() {
         menor, pide a tu mamá, papá o tutor que haga el pago y nos dé sus datos.
       </p>
 
-      <h2 className={h2}>8. Cookies y datos del navegador</h2>
+      <h2 className={h2}>8. Cookies y almacenamiento local del navegador</h2>
       <p className={p}>
-        La tienda guarda en tu propio navegador o teléfono el contenido de tu carrito y si activaste la letra grande,
-        solo para que funcionen esas opciones. No usamos cookies de publicidad ni herramientas de rastreo. La app de
-        Android no pide permisos de ubicación, cámara, contactos ni archivos; solo usa internet.
+        La tienda guarda únicamente en tu propio navegador o teléfono tu carrito, productos favoritos, vistos
+        recientemente, tus folios de compra para consultarlos rápido y —solo si tú dejas marcada la casilla— tus datos
+        de contacto para futuras compras (puedes borrarlos cuando quieras desde el carrito). No usamos cookies de
+        publicidad ni herramientas de rastreo. La app de Android no pide permisos de ubicación, cámara, contactos ni
+        archivos; solo usa internet.
       </p>
 
       <h2 className={h2}>9. Cambios a este aviso</h2>

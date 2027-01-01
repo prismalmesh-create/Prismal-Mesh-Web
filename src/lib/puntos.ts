@@ -7,6 +7,8 @@
 
 import { FREE_SHIPPING_FROM, SHIPPING_FEE, formatMXN } from "./products";
 
+export const ESTADO = "Puebla";
+
 export type Punto = {
   id: string;
   lugar: string; // nombre corto: "San Nicolás", "Tepeaca"…

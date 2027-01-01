@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { LogoFull } from "./Logo";
-import { ESTADO } from "@/lib/zona";
-import { LUGARES_TEXTO } from "@/lib/puntos";
+import { ESTADO, LUGARES_TEXTO } from "@/lib/puntos";
 import { CONTACT_EMAIL, NAV } from "@/lib/site";
 
 export default function SiteFooter() {
@@ -17,6 +16,9 @@ export default function SiteFooter() {
                 <Link href={n.href} className="inline-flex min-h-11 items-center hover:text-brand-goldLight">{n.label}</Link>
               </li>
             ))}
+            <li>
+              <Link href="/nosotros/" className="inline-flex min-h-11 items-center hover:text-brand-goldLight">Nosotros</Link>
+            </li>
             <li>
               <Link href="/contacto/#preguntas" className="inline-flex min-h-11 items-center hover:text-brand-goldLight">Preguntas frecuentes</Link>
             </li>
@@ -39,7 +41,7 @@ export default function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-brand-gold/10">
-        <p className="mx-auto max-w-6xl px-4 py-5 text-sm text-brand-ivory/60 sm:px-6">© 2026 Prismal Mesh</p>
+        <p className="mx-auto max-w-6xl px-4 py-5 text-sm text-brand-ivory/60 sm:px-6">© 2027 Prismal Mesh</p>
       </div>
     </footer>
   );

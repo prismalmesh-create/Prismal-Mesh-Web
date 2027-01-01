@@ -1,12 +1,12 @@
 import Link from "next/link";
 import ProductGrid from "@/components/ProductGrid";
+import HomeCategories from "@/components/HomeCategories";
 import { LogoFull } from "@/components/Logo";
 import { IconGift, IconShield, IconStore } from "@/components/Icons";
-import { CONTACT_EMAIL, categories, faqs, reasons } from "@/lib/site";
+import { CONTACT_EMAIL, faqs, reasons } from "@/lib/site";
 import Faq from "@/components/Faq";
 import { FREE_SHIPPING_FROM, SHIPPING_FEE } from "@/lib/products";
-import { ESTADO } from "@/lib/zona";
-import { LUGARES_TEXTO, hayCostoRecogida } from "@/lib/puntos";
+import { ESTADO, LUGARES_TEXTO, hayCostoRecogida } from "@/lib/puntos";
 
 const benefits = [
   { Icon: IconShield, title: "Pago seguro", text: "Tarjeta de débito o crédito con Mercado Pago." },
@@ -15,8 +15,6 @@ const benefits = [
     ? { Icon: IconGift, title: `Gratis desde $${FREE_SHIPPING_FROM}`, text: `En San Nicolás siempre es gratis; en los demás puntos, $${SHIPPING_FEE} en compras menores.` }
     : { Icon: IconGift, title: "Recoger es gratis", text: "Sin costo de envío: te avisamos por WhatsApp cuando tu pedido esté listo." },
 ];
-
-const catEmoji: Record<string, string> = { tecnologia: "🎧", belleza: "💄", "estilo-de-vida": "🕯️" };
 
 export default function Home() {
   return (
@@ -27,10 +25,10 @@ export default function Home() {
           <div className="order-2 lg:order-1">
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-brand-gold sm:text-sm">Tienda en línea · Puebla</p>
             <h1 className="mt-3 font-display text-[2.4rem] leading-[1.08] sm:mt-5 sm:text-6xl lg:text-7xl">
-              Tecnología, belleza y estilo de vida en un solo lugar.
+              Productos seleccionados para tu día a día.
             </h1>
             <p className="mt-4 max-w-md text-lg leading-relaxed text-brand-ivory/80 sm:mt-6">
-              Productos seleccionados para tu día a día, con información clara y atención de una persona real.
+              Belleza, cuidado personal y accesorios elegidos uno por uno, con información clara y entrega en puntos locales.
             </p>
             <div className="mt-7 grid grid-cols-2 gap-3 sm:mt-10 sm:flex sm:flex-wrap sm:gap-4">
               <Link
@@ -40,10 +38,10 @@ export default function Home() {
                 Ver la tienda
               </Link>
               <Link
-                href="/nosotros/"
+                href="/pedidos/"
                 className="flex h-14 items-center justify-center rounded-full border border-brand-gold/50 px-8 text-lg text-brand-ivory transition-colors hover:border-brand-goldLight hover:text-brand-goldLight"
               >
-                Conócenos
+                Mis compras
               </Link>
             </div>
           </div>
@@ -62,31 +60,8 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Categorías: accesos rápidos tipo botón */}
-      <section aria-labelledby="cats" className="mx-auto max-w-6xl px-4 sm:px-6">
-        <h2 id="cats" className="sr-only">Categorías</h2>
-        <div className="grid grid-cols-3 gap-3 sm:gap-6">
-          {categories.map((c) => (
-            <Link
-              key={c.id}
-              href={`/tienda/?categoria=${c.id}`}
-              className={`group flex min-h-28 flex-col justify-between rounded-2xl p-3 transition-transform duration-300 hover:-translate-y-1 active:scale-[0.98] sm:min-h-0 sm:p-8 ${c.style}`}
-            >
-              <span className="text-2xl sm:text-3xl" aria-hidden="true">{catEmoji[c.id]}</span>
-              <div>
-                <h3 className="mt-2 font-display text-lg leading-tight sm:text-3xl">{c.name}</h3>
-                <p className={`mt-3 hidden leading-relaxed sm:block ${c.sub}`}>{c.text}</p>
-                <ul className={`mt-6 hidden divide-y sm:block ${c.rule} border-t ${c.rule}`}>
-                  {c.items.map((item) => (
-                    <li key={item} className="py-3">{item}</li>
-                  ))}
-                </ul>
-                <span className="mt-1 block text-xs font-medium opacity-80 sm:mt-6 sm:text-sm group-hover:underline">Ver →</span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
+      {/* Categorías activas (se ocultan automáticamente las que aún no tienen productos) */}
+      <HomeCategories />
 
       {/* Destacados */}
       <section>

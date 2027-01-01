@@ -7,11 +7,11 @@ import { AddedToast, CartDrawer } from "@/components/CartUI";
 import NativeBridge from "@/components/NativeBridge";
 
 const DESCRIPTION =
-  "Tienda en línea con productos seleccionados de tecnología, belleza y estilo de vida para tu día a día.";
+  "Tienda en línea en Puebla con productos seleccionados de belleza, cuidado personal y accesorios para tu día a día.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://prismalmesh.com"),
-  title: "Prismal Mesh | Tecnología, belleza y estilo de vida",
+  title: "Prismal Mesh | Tienda en línea en Puebla",
   description: DESCRIPTION,
   openGraph: {
     title: "Prismal Mesh",
@@ -38,15 +38,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es" suppressHydrationWarning>
-      <head>
-        {/* Aplica "letra grande" antes de pintar para que la página no brinque. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: "try{if(localStorage.getItem('prismal-texto'))document.documentElement.classList.add('texto-grande')}catch(e){}",
-          }}
-        />
-      </head>
+    <html lang="es">
       <body>
         <CatalogProvider>
           <SavedListsProvider>

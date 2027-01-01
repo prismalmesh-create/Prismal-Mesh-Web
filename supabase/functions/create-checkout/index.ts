@@ -7,14 +7,12 @@
 // Secretos (se guardan con `supabase secrets set`, nunca en el repositorio):
 //   MP_ACCESS_TOKEN       Access Token de Mercado Pago (de pruebas o de producción)
 //   SITE_URL              URL pública del sitio, sin barra final (ej. https://prismalmesh.com)
-//   TURNSTILE_SECRET_KEY  (Opcional) Clave secreta de Cloudflare Turnstile anti-bots
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY ya existen dentro de las funciones.
 
 const MP_TOKEN = Deno.env.get("MP_ACCESS_TOKEN") ?? "";
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const TURNSTILE_SECRET = Deno.env.get("TURNSTILE_SECRET_KEY") ?? "";
 
 // Puntos de recogida (ya no hay entrega a domicilio). Debe coincidir con PUNTOS en src/lib/puntos.ts:
 // mismo id, activo y cobra. San Nicolás siempre es gratis; los negocios asociados cobran
@@ -27,7 +25,7 @@ const PUNTOS: { id: string; activo: boolean; cobra: boolean }[] = [
 const SHIPPING_FEE = 30;
 const FREE_SHIPPING_FROM = 199;
 const MAX_QTY = 10;
-const PREFERENCE_TTL_MS = 48 * 60 * 60 * 1000; // 48 h (compatible con pagos en efectivo OXXO)
+const PREFERENCE_TTL_MS = 2 * 60 * 60 * 1000; // 2 h (solo pago inmediato con tarjeta)
 
 function allowedOrigin(req: Request, siteOrigin: string): string {
   const reqOrigin = req.headers.get("Origin") ?? "";
@@ -116,26 +114,6 @@ async function checkLimit(key: string, limit: number, windowSeconds: number): Pr
   }
 }
 
-async function verifyTurnstile(token: string, ip: string): Promise<boolean> {
-  if (!TURNSTILE_SECRET) return true;
-  if (!token) return false;
-  try {
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        secret: TURNSTILE_SECRET,
-        response: token,
-        ...(ip !== "unknown" ? { remoteip: ip } : {}),
-      }),
-    });
-    const data = await safeJson(res);
-    return data?.success === true;
-  } catch {
-    return false;
-  }
-}
-
 Deno.serve(async (req) => {
   const siteOrigin = SITE_URL ? new URL(SITE_URL).origin : "";
   const origin = siteOrigin ? allowedOrigin(req, siteOrigin) : "*";
@@ -155,11 +133,6 @@ Deno.serve(async (req) => {
   }
 
   const ip = clientIp(req);
-  if (TURNSTILE_SECRET) {
-    const token = typeof body?.turnstileToken === "string" ? body.turnstileToken : "";
-    const ok = await verifyTurnstile(token, ip);
-    if (!ok) return json({ error: "No pudimos validar tu solicitud. Recarga la página e inténtalo de nuevo." }, 403, origin);
-  }
 
   const items = body?.items;
   if (!Array.isArray(items) || items.length === 0 || items.length > 20) {

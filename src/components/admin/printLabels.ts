@@ -86,7 +86,7 @@ export async function printOrderLabels(orders: Order[]): Promise<boolean> {
       const pt = puntoPorId(o.customer.punto ?? (o.customer.delivery === "recoger" ? "san-nicolas" : ""));
       const qrData = await generateQrDataUrl(buildLabelQrPayload(f), 220);
       const clientName = o.customer.name?.trim() || "Cliente";
-      const route = routeMeta(pt, o.customer.city);
+      const route = routeMeta(pt, o.customer.city ?? "");
       const dateStr = numericDate(o.created_at);
       return { o, f, qrData, clientName, route, dateStr };
     }),

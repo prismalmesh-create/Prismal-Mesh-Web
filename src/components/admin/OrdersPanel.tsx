@@ -17,14 +17,9 @@ type Customer = {
   name: string;
   email: string;
   phone: string;
-  street: string;
-  neighborhood: string;
-  zip: string;
-  city: string;
-  state: string;
-  notes?: string;
-  delivery?: "domicilio" | "recoger";
-  punto?: string; // id del punto de recogida (pedidos nuevos)
+  city?: string;
+  delivery?: "recoger";
+  punto?: string; // id del punto de recogida (src/lib/puntos.ts)
 };
 export type Order = {
   id: string;
@@ -32,6 +27,8 @@ export type Order = {
   status: string; // pago: pending | paid | failed | refunded | review
   review_reason?: string | null; // amount_mismatch | currency_mismatch | out_of_stock
   total: number;
+  discount?: number;
+  coupon_code?: string | null;
   items: Item[];
   customer: Customer;
   mp_payment_id: string | null;
@@ -115,67 +112,37 @@ const etiqueta = (o: Order, d: Delivery) => {
 const fecha = (iso: string) =>
   new Date(iso).toLocaleString("es-MX", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const subtotal = (o: Order) => o.items.reduce((n, i) => n + i.qty * Number(i.price), 0);
-const envio = (o: Order) => Math.max(0, Math.round((Number(o.total) - subtotal(o)) * 100) / 100);
-
-const direccion = (c: Customer) => `${c.street}, Col. ${c.neighborhood}, ${c.zip} ${c.city}, ${c.state}`;
-const mapsUrl = (c: Customer) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion(c))}`;
+const envio = (o: Order) => Math.max(0, Math.round((Number(o.total) + Number(o.discount ?? 0) - subtotal(o)) * 100) / 100);
 const wa = (phone: string | null, text: string) =>
   `https://wa.me/${phone ? `52${phone}` : ""}?text=${encodeURIComponent(text)}`;
 
-// Mensaje con todo lo que necesita el repartidor.
+// Mensaje con todo lo que necesita el repartidor para llevar el paquete al punto.
 function textoRepartidor(o: Order) {
   const c = o.customer;
   const pt = puntoDe(o);
-  if (pt) {
-    return [
-      `📦 Pedido #${folio(o.id)} – Prismal Mesh`,
-      `🏪 Llevar a: ${nombrePunto(pt)}${pt.direccion ? ` – ${pt.direccion}` : ""}`,
-      `👤 Cliente: ${c.name} · 📞 ${c.phone}`,
-      "",
-      ...o.items.map((i) => `• ${i.qty} × ${i.name}`),
-      "",
-      o.status === "paid" ? "💳 YA PAGADO (no cobrar)" : `💳 COBRAR ${formatMXN(Number(o.total))}`,
-    ].join("\n");
-  }
-  const cobro = o.status === "paid" ? "YA PAGADO (no cobrar)" : `COBRAR ${formatMXN(Number(o.total))}`;
+  const destino = pt ? `${nombrePunto(pt)}${pt.direccion ? ` – ${pt.direccion}` : ""}` : c.city || "Punto de recolección";
   return [
     `📦 Pedido #${folio(o.id)} – Prismal Mesh`,
-    `👤 ${c.name}`,
-    `📞 ${c.phone}`,
-    `📍 ${direccion(c)}`,
-    c.notes ? `📝 Referencias: ${c.notes}` : "",
-    `🗺️ ${mapsUrl(c)}`,
+    `🏪 Llevar a: ${destino}`,
+    `👤 Cliente: ${c.name}`,
     "",
     ...o.items.map((i) => `• ${i.qty} × ${i.name}`),
-    "",
-    `💳 ${cobro}`,
-  ]
-    .filter((l, k, a) => l !== "" || a[k - 1] !== "")
-    .join("\n");
+  ].join("\n");
 }
 
 const textoCliente = (o: Order, d: Delivery) => {
   const nombre = o.customer.name.split(" ")[0];
   const pt = puntoDe(o);
-  if (pt) {
-    const donde = pt.direccion
-      ? `en ${nombrePunto(pt)}, ${pt.direccion}`
-      : `en nuestro mostrador de ${pt.lugar}. Te comparto la ubicación:`;
-    const horario = pt.horario.length ? ` Horario: ${pt.horario.map((h) => `${h.dias} ${h.horas}`).join("; ")}.` : "";
-    if (d === "en_punto" || (!vaAPunto(o) && d === "en_camino") || d === "no_entregado")
-      return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya está listo para recoger ${donde}${pt.direccion ? "." : ""}${horario} Muestra tu código QR (o folio + PIN de 4 dígitos) en prismalmesh.com/pedidos/ al recoger.`;
-    if (d === "en_camino")
-      return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya va en camino a ${nombrePunto(pt)}. Te avisamos en cuanto llegue al mostrador.`;
-    if (d === "entregado") return `Hola ${nombre}, gracias por recoger tu pedido #${folio(o.id)} de Prismal Mesh. ¡Que lo disfrutes!`;
-    return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Recibimos tu pedido #${folio(o.id)} para recoger en ${pt.lugar}. Te avisamos por aquí cuando esté listo.`;
-  }
+  const donde = pt?.direccion
+    ? `en ${nombrePunto(pt)}, ${pt.direccion}`
+    : `en nuestro punto de recolección${pt ? ` de ${pt.lugar}` : ""}`;
+  const horario = pt?.horario.length ? ` Horario: ${pt.horario.map((h) => `${h.dias} ${h.horas}`).join("; ")}.` : "";
+  if (d === "en_punto" || (!vaAPunto(o) && d === "en_camino") || d === "no_entregado")
+    return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya está listo para recoger ${donde}.${horario} Muestra tu código QR (o folio + PIN de 4 dígitos) en prismalmesh.com/pedidos/ al recoger.`;
   if (d === "en_camino")
-    return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya va en camino a tu domicilio. ¡Gracias por tu compra!`;
-  if (d === "entregado")
-    return `Hola ${nombre}, tu pedido #${folio(o.id)} de Prismal Mesh fue entregado. ¡Gracias por tu compra! Si tienes cualquier duda, aquí estamos.`;
-  if (d === "no_entregado")
-    return `Hola ${nombre}, te saludamos de Prismal Mesh. Intentamos entregar tu pedido #${folio(o.id)} pero no pudimos. ¿A qué hora te queda bien que volvamos?`;
-  return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Recibimos tu pedido #${folio(o.id)} y ya lo estamos preparando.`;
+    return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Tu pedido #${folio(o.id)} ya va en camino a ${pt ? nombrePunto(pt) : "tu punto de recolección"}. Te avisamos en cuanto llegue al mostrador.`;
+  if (d === "entregado") return `Hola ${nombre}, gracias por recoger tu pedido #${folio(o.id)} de Prismal Mesh. ¡Que lo disfrutes!`;
+  return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Recibimos tu pedido #${folio(o.id)} para recoger${pt ? ` en ${pt.lugar}` : ""}. Te avisamos por aquí cuando esté listo.`;
 };
 
 // Pedido sin pagar: ofrecer ayuda (sin presionar). Se manda una sola vez.
@@ -185,7 +152,7 @@ const textoRecuperar = (o: Order) => {
   return `Hola ${nombre}, te saludamos de Prismal Mesh 👋 Vimos que tu pedido (${prods}) se quedó sin terminar de pagar. ¿Tuviste algún problema con el pago? Con gusto te ayudamos. Si ya no lo quieres, no te preocupes, no hay ningún compromiso.`;
 };
 
-// Lista del día para el repartidor: pedidos activos agrupados por municipio.
+// Lista del día para el repartidor: pedidos activos agrupados por punto de recolección.
 function textoRuta(orders: Order[]) {
   const grupos = new Map<string, Order[]>();
   for (const o of orders) {
@@ -195,17 +162,11 @@ function textoRuta(orders: Order[]) {
   }
   const hoy = new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
   const out = [`🚚 Paquetes Prismal Mesh para los puntos – ${hoy}`, `${orders.length} ${orders.length === 1 ? "pedido" : "pedidos"}`, ""];
-  for (const [city, list] of Array.from(grupos.entries())) {
-    out.push(`━━ ${city.toUpperCase()} (${list.length}) ━━`);
+  for (const [lugar, list] of Array.from(grupos.entries())) {
+    out.push(`━━ ${lugar.toUpperCase()} (${list.length}) ━━`);
     for (const o of list) {
-      out.push(`#${folio(o.id)} · ${o.customer.name} · ${o.customer.phone}`);
-      if (!puntoDe(o)) {
-        out.push(`   ${o.customer.street}, Col. ${o.customer.neighborhood}`);
-        if (o.customer.notes) out.push(`   Ref.: ${o.customer.notes}`);
-      }
+      out.push(`#${folio(o.id)} · ${o.customer.name}`);
       out.push(`   ${o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}`);
-      out.push(`   ${o.status === "paid" ? "Pagado" : `Cobrar ${formatMXN(Number(o.total))}`}`);
-      if (!puntoDe(o)) out.push(`   ${mapsUrl(o.customer)}`);
       out.push("");
     }
   }
@@ -218,6 +179,8 @@ const toOrder = (r: Record<string, unknown>): Order => ({
   status: String(r.status),
   review_reason: (r.review_reason as string) ?? null,
   total: Number(r.total),
+  discount: Number(r.discount ?? 0),
+  coupon_code: typeof r.coupon_code === "string" ? r.coupon_code : null,
   items: Array.isArray(r.items) ? (r.items as Item[]) : [],
   customer: (r.customer ?? {}) as Customer,
   mp_payment_id: (r.mp_payment_id as string) ?? null,
@@ -251,7 +214,7 @@ export default function OrdersPanel({ sb, onCount }: { sb: SupabaseClient; onCou
     const baseCols = "id,created_at,status,total,items,customer,mp_payment_id,delivery_status,delivery_notes,delivered_at";
     const first = await sb
       .from("orders")
-      .select(`${baseCols},review_reason,delivery_pin`)
+      .select(`${baseCols},review_reason,delivery_pin,discount,coupon_code`)
       .order("created_at", { ascending: false })
       .limit(300);
     let data: unknown[] | null = first.data as unknown[] | null;
@@ -527,42 +490,17 @@ function OrderCard({
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {recoger ? (
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">
-                  Recoge en {puntoDe(o)?.lugar}
-                </h3>
-                <p className="mt-1 font-medium">{c.name}</p>
-                <p className="text-sm text-brand-gray">
-                  {vaAPunto(o)
-                    ? `El repartidor lo lleva a ${nombrePunto(puntoDe(o)!)}. Marca "Ya está en el punto" cuando llegue y avisa al cliente.`
-                    : "Mándale la ubicación exacta por WhatsApp cuando esté listo."}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <a className={btnLine} href={`tel:${c.phone}`}>
-                    📞 {c.phone}
-                  </a>
-                  <a className={btnLine} href={`mailto:${c.email}`}>
-                    ✉️ Correo
-                  </a>
-                </div>
-              </div>
-            ) : (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">Entregar a</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">
+                Recoge en {puntoDe(o)?.lugar ?? c.city ?? "punto de recolección"}
+              </h3>
               <p className="mt-1 font-medium">{c.name}</p>
-              <p className="text-sm">{c.street}</p>
-              <p className="text-sm">
-                Col. {c.neighborhood}, CP {c.zip}
+              <p className="text-sm text-brand-gray">
+                {vaAPunto(o)
+                  ? `El repartidor lo lleva a ${nombrePunto(puntoDe(o)!)}. Marca "Ya está en el punto" cuando llegue y avisa al cliente.`
+                  : "Entrega en mostrador principal (4 Oriente 444, San Nicolás)."}
               </p>
-              <p className="text-sm">
-                {c.city}, {c.state}
-              </p>
-              {c.notes && <p className="mt-1 rounded bg-brand-gold/15 p-2 text-sm">📝 {c.notes}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
-                <a className={btnLine} href={mapsUrl(c)} target="_blank" rel="noreferrer">
-                  🗺️ Mapa
-                </a>
                 <a className={btnLine} href={`tel:${c.phone}`}>
                   📞 {c.phone}
                 </a>
@@ -571,7 +509,6 @@ function OrderCard({
                 </a>
               </div>
             </div>
-            )}
 
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-gray">Productos</h3>
@@ -585,9 +522,15 @@ function OrderCard({
                   </li>
                 ))}
                 <li className="flex justify-between py-1.5 text-brand-gray">
-                  <span>{recoger ? "Recoger en mostrador" : "Envío"}</span>
+                  <span>Recoger en punto</span>
                   <span>{env === 0 ? "Gratis" : formatMXN(env)}</span>
                 </li>
+                {Number(o.discount ?? 0) > 0 && (
+                  <li className="flex justify-between py-1.5 text-green-800">
+                    <span>Descuento{o.coupon_code ? ` (${o.coupon_code})` : ""}</span>
+                    <span>− {formatMXN(Number(o.discount))}</span>
+                  </li>
+                )}
                 <li className="flex justify-between py-1.5 font-semibold">
                   <span>Total</span>
                   <span>{formatMXN(Number(o.total))}</span>

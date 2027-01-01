@@ -11,11 +11,6 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Botón "Aa": todo el sitio usa rem, así que esto agranda letra, botones y espacios a la vez. */
-html.texto-grande {
-  font-size: 118.75%;
-}
-
 body {
   background: #0e0e10;
   color: #f7f6f2;

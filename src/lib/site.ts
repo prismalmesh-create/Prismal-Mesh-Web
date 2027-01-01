@@ -28,7 +28,6 @@ export const NAV = [
   { href: "/", label: "Inicio" },
   { href: "/tienda/", label: "Tienda" },
   { href: "/pedidos/", label: "Mis compras" },
-  { href: "/nosotros/", label: "Nosotros" },
   { href: "/contacto/", label: "Contacto" },
 ];
 
@@ -120,5 +119,5 @@ export const faqs = [
 export const PRIVACY = {
   responsable: "José Manuel Robles González, con nombre comercial Prismal Mesh",
   domicilio: "San Nicolás Zoyapetlayoca, Tepeaca, Puebla, C.P. 75215",
-  actualizado: "13 de diciembre de 2026",
+  actualizado: "1 de enero de 2027",
 };

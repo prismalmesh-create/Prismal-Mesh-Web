@@ -127,21 +127,23 @@ function Catalog() {
           Favoritos
           {favorites.length > 0 && <span className="ml-0.5 opacity-75">({favorites.length})</span>}
         </button>
-        {categories.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={!onlyFavs && cat === c.id}
-            onClick={() => {
-              setOnlyFavs(false);
-              setCat(c.id as Category);
-            }}
-            className={chip(!onlyFavs && cat === c.id)}
-          >
-            {c.name}
-            {n(c.id as Category)}
-          </button>
-        ))}
+        {categories
+          .filter((c) => status !== "ready" || cat === c.id || (cuenta(c.id as Category) ?? 0) > 0)
+          .map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={!onlyFavs && cat === c.id}
+              onClick={() => {
+                setOnlyFavs(false);
+                setCat(c.id as Category);
+              }}
+              className={chip(!onlyFavs && cat === c.id)}
+            >
+              {c.name}
+              {n(c.id as Category)}
+            </button>
+          ))}
       </div>
 
       <div className="mt-4 flex min-h-11 flex-wrap items-center justify-between gap-3">

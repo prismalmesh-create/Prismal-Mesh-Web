@@ -6,7 +6,6 @@ import { useState } from "react";
 import Logo from "./Logo";
 import { CartButton } from "./CartUI";
 import { IconSearch } from "./Icons";
-import TextSizeToggle from "./TextSizeToggle";
 import { NAV } from "@/lib/site";
 import { FREE_SHIPPING_FROM } from "@/lib/products";
 import { hayCostoRecogida } from "@/lib/puntos";
@@ -86,7 +85,6 @@ export default function SiteHeader() {
           >
             <IconSearch />
           </Link>
-          <TextSizeToggle />
           <span className="hidden md:block">
             <CartButton />
           </span>
